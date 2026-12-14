@@ -2,7 +2,11 @@
 
 Site de révision statique (HTML/CSS/JS, sans build) pour les UE de la licence informatique.
 
-**UE disponible :** Systèmes d'Information & Bases de Données (cours de F. Baune)
+**UE disponibles :**
+- Systèmes d'Information & Bases de Données (cours de F. Baune)
+- Principes fondamentaux des Systèmes d'exploitation — USSI79 (cours de P. Sweid, séquence 01 ; cours en cours)
+
+### SI & BDD
 
 - 📘 7 fiches de cours : BDD & SGBD, cas d'utilisation, MCD Merise, contraintes avancées, passage MCD → MLD, MPD, SQL
 - ❓ Quiz par chapitre (~120 questions corrigées et expliquées)

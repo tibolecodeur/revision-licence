@@ -135,8 +135,8 @@ function shell(ue, active, html, extra = []) {
     <a href="#/ue/${ue}" class="${active === 'dash' ? 'on' : ''}">🏠 Tableau de bord</a>
     <div class="lbl">Cours</div>${d.chapitres.map(c => l('cours/' + c.id, c.icone + ' ' + c.titre, 'c-' + c.id)).join('')}
     <div class="lbl">S'entraîner</div>
-    ${l('quiz/all', '❓ Quiz', 'quiz')}${l('flash/all', '🃏 Flashcards', 'flash')}${l('cardinalites', '🔢 Cardinalités', 'card')}
-    ${d.sql ? l('sql', '🧪 Labo SQL', 'sql') : ''}${l('cas', '📂 Études de cas', 'cas')}${l('examen', '⏱️ Examen blanc', 'exam')}
+    ${l('quiz/all', '❓ Quiz', 'quiz')}${l('flash/all', '🃏 Flashcards', 'flash')}${d.cardinalites?.length ? l('cardinalites', '🔢 Cardinalités', 'card') : ''}
+    ${d.sql ? l('sql', '🧪 Labo SQL', 'sql') : ''}${l('cas', '📂 ' + (d.casLabel || 'Études de cas'), 'cas')}${l('examen', '⏱️ Examen blanc', 'exam')}
     </nav><div id="pane">${html}</div></div>`;
   hydrate($('#pane'), d);
   return $('#pane');
@@ -160,7 +160,7 @@ route(/^ue\/(\w+)$/, ue => {
       <div class="card"><p>Quiz moyens</p><div class="stat">${avg}%</div><p>${qDone}/${d.chapitres.length} chapitres testés</p></div>
       <div class="card"><p>Flashcards maîtrisées</p><div class="stat">${known}/${d.flash.length}</div><div class="bar"><i style="width:${known / d.flash.length * 100}%"></i></div></div>
       ${d.sql ? `<div class="card"><p>Exercices SQL</p><div class="stat">${sqlDone}/${sqlTot}</div><div class="bar"><i style="width:${sqlTot ? sqlDone / sqlTot * 100 : 0}%"></i></div></div>` : ''}
-      <div class="card"><p>Études de cas faites</p><div class="stat">${casDone}/${d.cas.length}</div><div class="bar"><i style="width:${casDone / d.cas.length * 100}%"></i></div></div>
+      <div class="card"><p>${d.casLabel || 'Études de cas'} faits</p><div class="stat">${casDone}/${d.cas.length}</div><div class="bar"><i style="width:${casDone / d.cas.length * 100}%"></i></div></div>
     </div>
     <h2>Chapitres</h2><div class="grid">${d.chapitres.map(c => { const q = p.quiz[c.id];
       return `<div class="card"><div class="emoji">${c.icone}</div><h3>${esc(c.titre)}</h3><p>${esc(c.resume)}</p>
@@ -315,19 +315,19 @@ route(/^ue\/(\w+)\/cardinalites$/, ue => {
 /* ---------- études de cas ---------- */
 route(/^ue\/(\w+)\/cas$/, ue => {
   const d = UE(ue), p = prog(ue);
-  shell(ue, 'cas', `<h1>📂 Études de cas</h1><p class="muted">Lis les règles de gestion, fais ton MCD sur papier ou Looping, puis débloque les indices et la correction.</p>
+  shell(ue, 'cas', `<h1>📂 ${d.casLabel || 'Études de cas'}</h1><p class="muted">${d.casIntro || 'Lis les règles de gestion, fais ton MCD sur papier ou Looping, puis débloque les indices et la correction.'}</p>
     ${d.groupesCas.map(g => `<h2>${esc(g)}</h2><div class="grid">${d.cas.filter(c => c.groupe === g).map(c => `<a class="card" href="#/ue/${ue}/cas/${c.id}">
       <h3>${esc(c.titre)} ${p.cas[c.id] ? '✅' : ''}</h3><p>${esc(c.pitch)}</p><div style="margin-top:8px"><span class="tag">${'★'.repeat(c.niveau)}${'☆'.repeat(3 - c.niveau)}</span>
-      ${c.officielle ? '<span class="tag ok">Correction du prof</span>' : '<span class="tag warn">Proposition de correction</span>'}</div></a>`).join('')}</div>`).join('')}`, [['Études de cas']]);
+      ${c.officielle === null ? '' : c.officielle ? '<span class="tag ok">Correction du prof</span>' : '<span class="tag warn">Proposition de correction</span>'}</div></a>`).join('')}</div>`).join('')}`, [['Études de cas']]);
 });
 route(/^ue\/(\w+)\/cas\/([\w-]+)$/, (ue, id) => {
   const d = UE(ue), p = prog(ue), c = d.cas.find(x => x.id === id); if (!c) return go();
   const pane = shell(ue, 'cas', `<article class="cours"><a href="#/ue/${ue}/cas">← Toutes les études de cas</a>
     <h1>${esc(c.titre)}</h1><div><span class="tag">${'★'.repeat(c.niveau)}${'☆'.repeat(3 - c.niveau)}</span><span class="tag">${esc(c.source)}</span></div>
-    <h2>Règles de gestion</h2>${c.regles}
+    <h2>${d.casRegles || 'Règles de gestion'}</h2>${c.regles}
     <h2>Indices</h2>${c.indices.map((t, k) => `<details><summary>Indice ${k + 1}</summary>${t}</details>`).join('')}
     <h2>Correction</h2>
-    ${c.officielle ? '<div class="box ok"><b>Correction du cours</b><p>Reprise de la correction fournie par l\'enseignant.</p></div>' : '<div class="box warn"><b>Proposition de correction</b><p>Pas de corrigé officiel dans tes documents : c\'est une solution possible, à confronter avec celle vue en cours. Plusieurs MCD peuvent être justes.</p></div>'}
+    ${c.officielle === null ? '' : c.officielle ? '<div class="box ok"><b>Correction du cours</b><p>Reprise de la correction fournie par l\'enseignant.</p></div>' : '<div class="box warn"><b>Proposition de correction</b><p>Pas de corrigé officiel dans tes documents : c\'est une solution possible, à confronter avec celle vue en cours. Plusieurs MCD peuvent être justes.</p></div>'}
     <details id="cor"><summary>Afficher la correction</summary>${c.correction}</details>
     <label class="row" style="margin-top:16px"><input type="checkbox" id="dn" ${p.cas[id] ? 'checked' : ''}> J'ai fait ce cas</label></article>`, [['Études de cas', 'ue/' + ue + '/cas'], [c.titre]]);
   $('#dn').onchange = e => { if (e.target.checked) p.cas[id] = 1; else delete p.cas[id]; save(); };
@@ -338,14 +338,14 @@ route(/^ue\/(\w+)\/cas\/([\w-]+)$/, (ue, id) => {
 route(/^ue\/(\w+)\/examen$/, ue => {
   const d = UE(ue);
   const pane = shell(ue, 'exam', `<h1>⏱️ Examen blanc</h1>
-    <div class="card"><p style="color:var(--ink)">30 questions tirées dans tous les chapitres, <b>25 minutes</b>, pas de correction avant la fin. Les questions ratées sont détaillées à la fin.</p>
+    <div class="card"><p style="color:var(--ink)">${Math.min(30, d.quiz.length)} questions tirées dans tous les chapitres, <b>${Math.round(Math.min(30, d.quiz.length) * 50 / 60)} minutes</b>, pas de correction avant la fin. Les questions ratées sont détaillées à la fin.</p>
     <div class="row" style="margin-top:12px"><button class="btn" id="go">Commencer</button></div></div>
-    <div class="box warn"><b>À l'écrit, il y aura aussi un MCD à produire</b><p>Le quiz ne remplace pas la modélisation : entraîne-toi en parallèle sur les <a href="#/ue/${ue}/cas">études de cas</a> en temps limité (45 min par sujet).</p></div><div id="ez"></div>`, [['Examen blanc']]);
+    ${d.examNote || ''}<div id="ez"></div>`, [['Examen blanc']]);
   $('#go').onclick = () => {
     const titre = c => d.chapitres.find(x => x.id === c)?.titre;
     const qs = shuffle(d.quiz).slice(0, 30).map(q => ({ ...q, chapTitre: titre(q.chap) }));
     pane.innerHTML = '<div id="ez"></div>';
-    runQuiz($('#ez', pane), qs, { exam: true, timer: 25 * 60 });
+    runQuiz($('#ez', pane), qs, { exam: true, timer: qs.length * 50 });
   };
 });
 

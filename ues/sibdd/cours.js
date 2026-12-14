@@ -3,6 +3,7 @@ UES.sibdd = {
   id: 'sibdd', court: 'SI & BDD', titre: 'Systèmes d\'Information & Bases de Données', prof: 'Cours de Florian Baune',
   intro: 'De la BDD relationnelle au SGBD, puis toute la démarche de conception : besoins → cas d\'utilisation → MCD → MLD → MPD → SQL.',
   sql: true,
+  examNote: '<div class="box warn"><b>À l\'écrit, il y aura aussi un MCD à produire</b><p>Le quiz ne remplace pas la modélisation : entraîne-toi en parallèle sur les <a href="#/ue/sibdd/cas">études de cas</a> en temps limité (45 min par sujet).</p></div>',
   methode: [
     'Lis la fiche d\'un chapitre (15 min), puis fais son <b>quiz</b> jusqu\'à dépasser 80 %.',
     'Passe les <b>flashcards</b> du chapitre ; refais plus tard le mode « seulement celles à revoir ».',
