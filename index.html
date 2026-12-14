@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Révisions Licence</title>
+<meta name="description" content="Site de révision pour les UE de la licence informatique : fiches, quiz, flashcards, labo SQL, études de cas.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📘</text></svg>">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="#/"><span>RÉVISIONS</span> Licence Info</a>
+  <div class="crumbs" id="crumbs"></div>
+  <button class="icon-btn" id="theme" title="Changer de thème">🌓</button>
+</div></header>
+<main id="app"></main>
+<p class="footer">Contenu construit à partir des cours de la licence · progression enregistrée localement dans ton navigateur</p>
+
+<script>
+/* Liste des UE : ajouter une UE = une entrée ici + un dossier ues/<id>/ */
+window.UE_LIST = [
+  { id: 'sibdd', emoji: '🗄️', titre: 'Systèmes d\'Information & Bases de Données', desc: 'BDD relationnelles, SGBD, cas d\'utilisation, Merise (MCD/MLD/MPD), SQL.', examen: '1er examen' },
+  { id: 'cyber', emoji: '🌐', titre: 'Cyberstructure de l\'Internet : réseaux et sécurité' },
+  { id: 'paradigmes', emoji: '🧩', titre: 'Paradigmes de programmation' },
+  { id: 'anglais', emoji: '🇬🇧', titre: 'Anglais' }
+];
+window.UES = {}; window.SQL_LAB = {};
+</script>
+<script src="ues/sibdd/cours.js"></script>
+<script src="ues/sibdd/entrainement.js"></script>
+<script src="ues/sibdd/cas.js"></script>
+<script src="ues/sibdd/sql-lab.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/sql-engine.js"></script>
+</body>
+</html>
