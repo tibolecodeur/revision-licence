@@ -60,7 +60,8 @@ ROUTE(/^ue\/(\w+)\/ordo$/, ue => {
       if (!ps.length) return;
       const res = OS.sched(ps, algo, { q, petit }), names = ps.map(p => p.n);
       $('#out').innerHTML = `<h2>${ALGOS[algo]}${algo === 'rr' ? ` — q = ${q}` : ''}</h2>${gantt(res, names)}
-        <div class="mld">${res.segs.map(s => `${esc(s.n)} [${s.s}–${s.e}]`).join('&nbsp;&nbsp;')}</div>${statsTable(res)}`;
+        <div class="mld">${res.segs.map(s => `${esc(s.n)} [${s.s}–${s.e}]`).join('&nbsp;&nbsp;')}</div>${statsTable(res)}<div id="pb"></div>`;
+      window.PLAYBACK?.($('#pb'), res, names);
     };
     $('#go').onclick = run; run();
   };
@@ -80,7 +81,7 @@ ROUTE(/^ue\/(\w+)\/ordo$/, ue => {
       const am = parseFloat($('#am').value.replace(',', '.')), amOk = Math.abs(am - res.moyAttente) < 0.011;
       $('#am').style.borderColor = amOk ? 'var(--ok)' : 'var(--ko)';
       const all = ok === ps.length && amOk;
-      if (all) { const p = prog(ue); p.ordo = (p.ordo || 0) + 1; save(); }
+      if (all) { const p = prog(ue); p.ordo = (p.ordo || 0) + 1; save(); REV.xp(25); }
       $('#out').innerHTML = `<div class="box ${all ? 'ok' : 'ko'}"><b>${all ? 'Tout est juste 🎉' : `${ok}/${ps.length} dates de fin justes${amOk ? ', moyenne juste' : ', moyenne à revoir'}`}</b><p>${all ? 'Passe au suivant.' : 'Corrige puis revérifie, ou affiche la solution.'}</p></div>`;
     };
     $('#sol').onclick = show; $('#new').onclick = train;

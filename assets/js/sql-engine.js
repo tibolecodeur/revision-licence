@@ -65,7 +65,7 @@ ROUTE(/^ue\/(\w+)\/sql$/, ue => {
           const { r, err } = exec(); if (err) return;
           const exp = run(x.s).r, msg = compare(exp, r, x.o);
           out.insertAdjacentHTML('afterbegin', msg ? `<div class="box ko"><b>Pas encore</b><p>${esc(msg)}</p></div>` : '<div class="box ok"><b>Correct ! 🎉</b><p>Ton résultat correspond à celui attendu.</p></div>');
-          if (!msg) { p.sql[cur] = 1; save(); list(); }
+          if (!msg) { if (!p.sql[cur]) REV.xp(25); p.sql[cur] = 1; save(); list(); }
         };
         document.getElementById('hint').onclick = () => out.innerHTML = `<div class="box"><b>Indice</b><p>${esc(x.h)}</p></div>`;
         document.getElementById('sol').onclick = () => { out.innerHTML = `<div class="box warn"><b>Une solution possible</b></div><pre><code>${esc(x.s)}</code></pre>`; };

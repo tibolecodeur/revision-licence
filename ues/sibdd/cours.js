@@ -12,6 +12,18 @@ UES.sibdd = {
     'Termine par le <b>labo SQL</b> et un <b>examen blanc</b> la veille.'
   ],
   schemas: {},
+  labs: [{ route: 'mld', label: '🔁 Convertisseur MCD → MLD' }],
+  uc: {
+    restaurant: { sys: 'Système de gestion du restaurant', w: 840, h: 350, box: [240, 20, 470, 320],
+      actors: [{ id: 'emp', n: 'Employé', x: 55, y: 185 }, { id: 'srv', n: 'Serveur', x: 160, y: 90 }, { id: 'ger', n: 'Gérant', x: 160, y: 290 }, { id: 'bq', n: 'Banque', x: 785, y: 250, stereo: true }],
+      cases: [{ id: 'cmd', n: 'Prendre une commande', x: 365, y: 90 }, { id: 'enc', n: 'Encaisser une table', x: 365, y: 255 }, { id: 'tab', n: 'Identifier la table', x: 590, y: 165 }, { id: 'rem', n: 'Appliquer une remise', x: 590, y: 300 }],
+      links: [['srv', 'cmd'], ['srv', 'enc'], ['ger', 'enc'], ['bq', 'enc']],
+      rels: [{ from: 'cmd', to: 'tab', t: 'include' }, { from: 'enc', to: 'tab', t: 'include' }, { from: 'rem', to: 'enc', t: 'extend', cond: 'client fidèle' }, { from: 'srv', to: 'emp', t: 'gen' }, { from: 'ger', to: 'emp', t: 'gen' }] },
+    reservation: { sys: 'Portail de réservation', w: 700, h: 280, box: [150, 20, 380, 240],
+      actors: [{ id: 'cli', n: 'Client', x: 65, y: 135 }, { id: 'bq', n: 'Banque', x: 625, y: 200, stereo: true }],
+      cases: [{ id: 'res', n: 'Réserver un séjour', x: 340, y: 90 }, { id: 'pay', n: "Payer l'acompte", x: 340, y: 200 }],
+      links: [['cli', 'res'], ['bq', 'pay']], rels: [{ from: 'res', to: 'pay', t: 'include' }] }
+  },
   chapitres: []
 };
 
@@ -143,7 +155,13 @@ ${svgFlow(['Besoins', 'Cas d\'utilisation', 'Données', 'MCD', 'MLD', 'MPD'])}
 <h3>Nommer un cas</h3>
 <div class="two"><div class="box ok"><b>✔ Bon</b><p>Verbe à l'<b>infinitif + complément</b>, résultat observable : « Réserver un appartement », « Prendre une commande ».</p></div>
 <div class="box ko"><b>✘ Mauvais</b><p>« Gestion des réservations », « Gérer », « Administrer » : un <b>module</b>, pas un service.</p></div></div>
+<div data-uc="reservation"></div>
 <h3>La frontière</h3><p>Le rectangle dit ce que le système prend en charge ; les acteurs sont <b>dehors</b> (on ne les développe pas). Ex. : <i>Portail de réservation</i> — dedans : Réserver un séjour, Payer l'acompte ; dehors : Client (principal) et Banque (secondaire, «système»). <b>Déplacer la frontière change le projet</b>, pas seulement le dessin.</p>
+
+<h2>Un diagramme complet</h2>
+<p>Le restaurant du cours : deux acteurs qui héritent d'Employé, un acteur secondaire «système», un «include» qui factorise et un «extend» conditionnel.</p>
+<div data-uc="restaurant"></div>
+<div class="two"><div class="box"><b>Comment lire</b><p>Trait plein : l'acteur participe. Pointillés «include» : toujours exécuté, vers l'inclus. Pointillés «extend» : sous condition, vers le cas de base. Triangle creux : généralisation vers le plus général.</p></div><div class="box warn"><b>Ce qu'on ne voit pas</b><p>L'ordre des étapes et les erreurs : c'est le rôle de la <b>fiche textuelle</b> du cas.</p></div></div>
 
 <h2>Les relations</h2>
 <table><tr><th>Question</th><th>«include»</th><th>«extend»</th></tr>
@@ -273,6 +291,7 @@ C.push({ id: 'mcd-avance', icone: '🧩', titre: 'MCD : compléments & contraint
 /* ================= 5. MCD → MLD ================= */
 C.push({ id: 'mld', icone: '🔁', titre: 'Passage MCD → MLD', resume: 'Les 3 règles de base, identifiant relatif, réflexive, ternaire, CIF, héritage, entité fictive.', html: `
 <p>Une fois le MCD complet, le MLD se <b>déduit automatiquement</b>. Il décrit la structure des tables relationnelles. Pour obtenir le SQL, on complète avec la syntaxe et les types ; certaines contraintes s'ajoutent à la main.</p>
+<div data-widget="mcd2mld:joueurPartie"></div>
 <div class="box"><b>Notation</b><p><span class="mld" style="padding:2px 6px">Table(<u>cléPrimaire</u>, attribut, #cléEtrangère)</span> — <b>souligné</b> = clé primaire, <b>#</b> = clé étrangère.</p></div>
 
 <h2>Règle n°1 — Entité → table</h2>

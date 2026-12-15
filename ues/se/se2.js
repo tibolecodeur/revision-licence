@@ -46,7 +46,7 @@ C.push({ id: 'processus', seq: 'Séquence 2 · Processus et ordonnancement', ico
 <h2>Modèle à deux états</h2>
 <p>À chaque instant, un processus est <b>en exécution</b> (Running) ou <b>non</b> (Not Running). Un nouveau processus est placé dans l'état Not Running. Le <b>dispatcher</b> (ordonnanceur) bascule le processus en cours dans la file d'attente, enlève ceux qui ont fini, et sélectionne le suivant. Le SE doit représenter chaque processus (état, position en mémoire).</p>
 <p><b>Création</b> d'un processus : soumission d'un travail par lots, connexion d'un utilisateur, ou création par le SE pour une application. <b>Terminaison</b> : instruction Halt d'un batch, déconnexion, fin d'application, erreur/faute — une interruption prévient le SE.</p>
-<h2>Modèle à cinq états</h2>${graphe}
+<h2>Modèle à cinq états</h2>${graphe}<div data-widget="etats"></div>
 <table><tr><th>État</th><th>Signification</th></tr>
 <tr><td><b>Nouveau</b></td><td>le SE a créé l'identifiant et les tables, mais n'a pas encore admis le processus ni alloué de ressources</td></tr>
 <tr><td><b>Prêt</b></td><td>attend d'être affecté au processeur</td></tr><tr><td><b>Élu</b></td><td>en cours d'exécution</td></tr>
@@ -184,6 +184,7 @@ repeat
   signal(exm);    // exm = 1 : débloque UN processus en attente
   section restante
 forever</code></pre>
+<div data-widget="sema:mutex"></div>
 <h3>Synchronisation : imposer un ordre</h3>
 <p>S1 (dans P1) doit s'exécuter avant S2 (dans P2) : sémaphore <code>synch</code> initialisé à <b>0</b>.</p>
 <pre><code>P1 : S1; signal(synch);        P2 : wait(synch); S2;</code></pre>
@@ -193,6 +194,7 @@ forever</code></pre>
 HI : loop { S1.wait(); printf("HI"); S2.signal(); }
 HO : loop { S2.wait(); printf("HO"); S1.signal(); }
 // affiche HI HO HI HO …</code></pre>
+<div data-widget="sema:hiho"></div>
 <div class="box warn"><b>Règle d'initialisation</b><p>Exclusion mutuelle → <b>1</b> (ou N). Synchronisation / « attendre que » → <b>0</b>. Ressources comptées → le <b>nombre disponible</b> au départ.</p></div>
 `});
 
@@ -213,6 +215,7 @@ repeat                           repeat
   signal(S);                       consommer w;
   signal(PLEIN);                 forever
 forever</code></pre>
+<div data-widget="sema:prodcons"></div>
 <p>VIDE et PLEIN <b>ne font pas l'exclusion mutuelle</b> : ils synchronisent sur le nombre de cases. C'est S qui protège les sections critiques <code>append</code> / <code>take</code>.</p>
 <div class="box"><b>Trace avec N = 2</b><p>Le consommateur fait <code>wait(PLEIN)</code> avec PLEIN = 0 → <b>bloqué</b>. Le producteur : <code>wait(VIDE)</code> (VIDE = 1), dépôt, <code>signal(PLEIN)</code> → le consommateur est <b>débloqué</b>. Si le producteur dépose 2 fois sans retrait, VIDE = 0 : son 3ᵉ <code>wait(VIDE)</code> le bloque jusqu'au prochain <code>signal(VIDE)</code> du consommateur.</p></div>
 <div class="box warn"><b>Piège classique</b><p>Inverser <code>wait(VIDE)</code> et <code>wait(S)</code> chez le producteur peut provoquer un <b>interblocage</b> : il prend S puis se bloque sur VIDE, et le consommateur ne peut plus prendre S pour libérer une case.</p></div>
@@ -230,6 +233,7 @@ signal(wrt);             if (n_lec == 1) wait(wrt);   // le 1er lecteur bloque l
                          n_lec--;
                          if (n_lec == 0) signal(wrt); // le dernier lecteur libère
                        signal(exm);</code></pre>
+<div data-widget="sema:lr"></div>
 <p>Pourquoi compter ? C'est la seule façon pour un lecteur de savoir s'il est <b>le premier</b> (il doit vérifier qu'aucun rédacteur n'écrit) ou <b>le dernier</b> (il doit réveiller un rédacteur).</p>
 <div class="box"><b>Scénario du cours</b><p>Lecteur 1 entre (n_lec = 1, prend wrt). Rédacteur 1 fait <code>wait(wrt)</code> → bloqué. Lecteur 2 entre librement (n_lec = 2). Les lecteurs sortent : au dernier (n_lec = 0), <code>signal(wrt)</code> → Rédacteur 1 écrit. Un lecteur qui arrive pendant l'écriture se bloque sur wrt (et les lecteurs suivants sur exm).</p></div>
 <div class="box warn"><b>Remarque</b><p>Cette solution favorise les lecteurs : un flot continu de lecteurs peut affamer les rédacteurs.</p></div>
@@ -267,6 +271,7 @@ C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄
 <p>Avec une taille de page en puissance de 2 (2ⁿ), la traduction est immédiate : les <b>n bits de poids faible</b> donnent d, les bits de poids fort donnent p. La taille est fixée par le matériel (de 512 o à 16 Mo).</p>
 <div class="box"><b>Exemple 1 (pages de 4 octets, table : 0→5, 1→6, 2→1, 3→2)</b><p>L = 0 → p 0, d 0 → 5×4+0 = <b>20</b>. L = 3 → <b>23</b>. L = 4 → p 1, d 0 → 6×4 = <b>24</b>. L = 13 → p 3, d 1 → 2×4+1 = <b>9</b>.</p></div>
 <div class="box"><b>Exemple 2 (pages de 4 Ko)</b><p>Adresse virtuelle 12292 = 3×4096 + 4 → page 3, déplacement 4. Page 3 → cadre 2 : 2×4096 + 4 = <b>8196</b>. Une adresse entre 8192 et 12287 (page 2, non mappée) provoque un <b>défaut de page</b>.</p></div>
+<div data-widget="traduction"></div>
 <h2>Défaut de page</h2>
 <p>Accès à une page <b>non présente</b> en mémoire → la MMU provoque un <b>déroutement</b> (trap), le CPU est rendu au SE qui : (1) détermine la page à charger, (2) choisit une page à décharger pour libérer un cadre, (3) lit la page sur le disque, (4) met à jour la table des bits et la table des pages, puis relance le processus.</p>
 <h2>Fragmentation</h2>

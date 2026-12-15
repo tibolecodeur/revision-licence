@@ -11,7 +11,24 @@ const KEY = 'revlic:v1';
 const P = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
 const prog = ue => (P[ue] ??= { quiz: {}, flash: {}, sql: {}, cas: {}, card: 0 });
-window.REV = { prog, save, esc, shuffle };
+/* XP et série de jours */
+const LEVELS = [[0, 'Débutant'], [100, 'Curieux'], [300, 'Appliqué'], [700, 'Solide'], [1300, 'Expert'], [2200, 'Maître'], [3500, 'Légende']];
+const today = () => new Date().toISOString().slice(0, 10);
+function xp(n) {
+  const g = P._g ??= { xp: 0, streak: 0, last: null }, d = today();
+  if (g.last !== d) { const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10); g.streak = g.last === y ? g.streak + 1 : 1; g.last = d; }
+  const before = LEVELS.filter(l => g.xp >= l[0]).length;
+  g.xp += n; save(); renderXP();
+  const after = LEVELS.filter(l => g.xp >= l[0]).length;
+  const t = document.getElementById('toast');
+  if (t) { t.textContent = after > before ? `🎉 Niveau ${after} : ${LEVELS[after - 1][1]} !` : `+${n} XP`; t.className = 'toast on' + (after > before ? ' big' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', after > before ? 2600 : 900); }
+}
+function renderXP() {
+  const g = P._g || { xp: 0, streak: 0 }, el = document.getElementById('xp'); if (!el) return;
+  const lv = LEVELS.filter(l => g.xp >= l[0]).length, next = LEVELS[lv]?.[0], cur = LEVELS[lv - 1][0];
+  el.innerHTML = `<span title="Niveau ${lv} : ${LEVELS[lv - 1][1]}">⭐ <b>${g.xp}</b> XP · niv. ${lv}</span><span class="xpbar"><i style="width:${next ? (g.xp - cur) / (next - cur) * 100 : 100}%"></i></span>${g.streak ? `<span title="Jours de révision consécutifs">🔥 ${g.streak} j</span>` : ''}`;
+}
+window.REV = { prog, save, esc, shuffle, xp, renderXP };
 
 /* ---------- thème ---------- */
 const setTheme = t => { document.documentElement.dataset.theme = t; try { localStorage.setItem('revlic:theme', t); } catch {} };
@@ -78,13 +95,13 @@ function mcd(spec, opt = {}) {
   // boîtes
   for (const a of spec.A || []) {
     const A = assos[a.n];
-    out += `<g class="mcd-asso"><rect x="${A.x - A.w / 2}" y="${A.y - A.h / 2}" width="${A.w}" height="${A.h}" rx="${Math.min(A.h / 2, 18)}"/>
+    out += `<g class="mcd-asso" data-n="${esc(a.n)}"><rect x="${A.x - A.w / 2}" y="${A.y - A.h / 2}" width="${A.w}" height="${A.h}" rx="${Math.min(A.h / 2, 18)}"/>
       <text x="${A.x}" y="${A.y - A.h / 2 + 19}" text-anchor="middle" font-size="12.5" font-weight="700">${esc(a.n)}</text>
       ${(a.a || []).map((t, i) => `<text x="${A.x}" y="${A.y - A.h / 2 + 34 + i * 14}" text-anchor="middle" font-size="11">${esc(t)}</text>`).join('')}</g>`;
   }
   for (const [name, e] of Object.entries(spec.E || {})) {
     const E = ents[name], x0 = E.x - E.w / 2, y0 = E.y - E.h / 2;
-    out += `<g class="mcd-ent"><rect class="b" x="${x0}" y="${y0}" width="${E.w}" height="${E.h}" rx="4"/>
+    out += `<g class="mcd-ent" data-n="${esc(name)}"><rect class="b" x="${x0}" y="${y0}" width="${E.w}" height="${E.h}" rx="4"/>
       <text x="${E.x}" y="${y0 + 18}" text-anchor="middle" font-size="13" font-weight="700">${esc(name)}</text>
       <line x1="${x0}" y1="${y0 + 25}" x2="${x0 + E.w}" y2="${y0 + 25}"/>
       ${(e.a || []).map((t, i) => { const id = t.startsWith('_'), tt = id ? t.slice(1) : t;
@@ -98,6 +115,8 @@ function mcd(spec, opt = {}) {
 window.MCD = mcd;
 // remplace les <div data-mcd="clé"> dans un conteneur
 function hydrate(root, ue) {
+  root.querySelectorAll('[data-widget]').forEach(el => { const [w, arg] = el.dataset.widget.split(':'); window.WIDGETS?.[w]?.(el, ue, arg); el.removeAttribute('data-widget'); });
+  root.querySelectorAll('[data-uc]').forEach(d => { const s = ue.uc?.[d.dataset.uc]; if (s && window.UCD) d.outerHTML = window.UCD(s); });
   root.querySelectorAll('[data-mcd]').forEach(d => { const s = ue.schemas?.[d.dataset.mcd]; if (s) d.outerHTML = mcd(s, { label: d.dataset.mcd }); });
 }
 
@@ -162,6 +181,8 @@ route(/^ue\/(\w+)$/, ue => {
       ${d.sql ? `<div class="card"><p>Exercices SQL</p><div class="stat">${sqlDone}/${sqlTot}</div><div class="bar"><i style="width:${sqlTot ? sqlDone / sqlTot * 100 : 0}%"></i></div></div>` : ''}
       <div class="card"><p>${d.casLabel || 'Études de cas'} faits</p><div class="stat">${casDone}/${d.cas.length}</div><div class="bar"><i style="width:${casDone / d.cas.length * 100}%"></i></div></div>
     </div>
+    ${(() => { const tools = [...(d.labs || []).map(x => [x.route, x.label]), ...(d.sql ? [['sql', '🧪 Labo SQL']] : []), ...(d.cardinalites?.length ? [['cardinalites', '🔢 Cardinalités']] : [])];
+      return tools.length ? `<h2>Outils interactifs</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${tools.map(([r, t]) => `<a class="card" href="#/ue/${ue}/${r}" style="padding:14px"><h3 style="margin:0">${t}</h3></a>`).join('')}</div>` : ''; })()}
     <h2>Chapitres</h2><div class="grid">${d.chapitres.map(c => { const q = p.quiz[c.id];
       return `<div class="card"><div class="emoji">${c.icone}</div><h3>${esc(c.titre)}</h3><p>${esc(c.resume)}</p>
       <div class="row" style="margin-top:12px"><a class="btn small" href="#/ue/${ue}/cours/${c.id}">Fiche</a>
@@ -215,7 +236,7 @@ function runQuiz(root, qs, { onEnd, exam = false, timer = 0 } = {}) {
     const pick = k => {
       if (root.dataset.locked) return;
       root.dataset.locked = 1;
-      const ok = k === q.rep; if (ok) score++;
+      const ok = k === q.rep; if (ok) { score++; REV.xp(10); }
       answers.push({ q, pick: k, ok });
       if (exam) { delete root.dataset.locked; i++; return show(); }
       root.querySelectorAll('.choice').forEach(b => { b.disabled = true; const kk = +b.dataset.k; if (kk === q.rep) b.classList.add('good'); else if (kk === k) b.classList.add('bad'); });
@@ -277,7 +298,7 @@ route(/^ue\/(\w+)\/flash\/([\w-]+)$/, (ue, id) => {
         <div class="face back"><span class="lab">Réponse</span><div class="main">${f.verso}</div></div></div></div>
         <div class="row"><button class="btn ghost" id="no">À revoir</button><button class="btn" id="yes">Je savais ✓</button><span class="kbd-hint">Espace : retourner · ← à revoir · → je savais</span></div>`;
       const fl = $('#fl'); fl.onclick = () => fl.classList.toggle('flip');
-      const mark = v => { p.flash[keyOf(f)] = v; save(); i++; show(); };
+      const mark = v => { if (v && !p.flash[keyOf(f)]) REV.xp(3); p.flash[keyOf(f)] = v; save(); i++; show(); };
       $('#yes').onclick = () => mark(true); $('#no').onclick = () => mark(false);
       document.onkeydown = e => { if (!document.body.contains(z)) return (document.onkeydown = null);
         if (e.code === 'Space') { e.preventDefault(); fl.classList.toggle('flip'); } if (e.key === 'ArrowRight') mark(true); if (e.key === 'ArrowLeft') mark(false); };
@@ -329,8 +350,9 @@ route(/^ue\/(\w+)\/cas\/([\w-]+)$/, (ue, id) => {
     <h2>Correction</h2>
     ${c.officielle === null ? '' : c.officielle ? '<div class="box ok"><b>Correction du cours</b><p>Reprise de la correction fournie par l\'enseignant.</p></div>' : '<div class="box warn"><b>Proposition de correction</b><p>Pas de corrigé officiel dans tes documents : c\'est une solution possible, à confronter avec celle vue en cours. Plusieurs MCD peuvent être justes.</p></div>'}
     <details id="cor"><summary>Afficher la correction</summary>${c.correction}</details>
+    ${(() => { const m = c.correction.match(/data-mcd="(\w+)"/); return m && d.schemas?.[m[1]] && !/data-mcd="\w+"[\s\S]*data-mcd=/.test(c.correction) ? `<details><summary>🔁 Voir le passage MCD → MLD animé</summary><div data-widget="mcd2mld:${m[1]}"></div></details>` : ''; })()}
     <label class="row" style="margin-top:16px"><input type="checkbox" id="dn" ${p.cas[id] ? 'checked' : ''}> J'ai fait ce cas</label></article>`, [['Études de cas', 'ue/' + ue + '/cas'], [c.titre]]);
-  $('#dn').onchange = e => { if (e.target.checked) p.cas[id] = 1; else delete p.cas[id]; save(); };
+  $('#dn').onchange = e => { if (e.target.checked) { if (!p.cas[id]) REV.xp(40); p.cas[id] = 1; } else delete p.cas[id]; save(); };
   hydrate(pane, d);
 });
 
@@ -349,5 +371,5 @@ route(/^ue\/(\w+)\/examen$/, ue => {
   };
 });
 
-addEventListener('DOMContentLoaded', go);
+addEventListener('DOMContentLoaded', () => { renderXP(); go(); });
 })();

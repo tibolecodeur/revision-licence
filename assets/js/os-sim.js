@@ -6,7 +6,7 @@
 function sched(procs, algo, opt = {}) {
   const q = opt.q || 2, petit = opt.petit !== false;
   const P = procs.map((x, i) => ({ ...x, i, r: x.d, fin: null }));
-  const segs = [];
+  const segs = [], trace = [];
   let t = 0, cur = null, qLeft = 0;
   const ready = [];               // file des prêts (ordre d'arrivée / FIFO)
   const arrived = new Set();
@@ -33,6 +33,7 @@ function sched(procs, algo, opt = {}) {
       else if (algo === 'prio-p' && ready.some(x => better(x, cur))) { ready.push(cur); cur = null; }
     }
     if (!cur) { cur = pick(); qLeft = q; }
+    trace.push({ t, run: cur ? cur.n : null, ready: ready.map(x => x.n), rest: P.map(x => x.fin === null && arrived.has(x.i) ? x.r : null), done: P.filter(x => x.fin !== null).map(x => x.n) });
     if (!cur) { t++; if (t > 100000) break; continue; }
     // exécuter une unité de temps
     const last = segs.at(-1);
@@ -42,7 +43,7 @@ function sched(procs, algo, opt = {}) {
   }
   const stats = P.map(x => ({ n: x.n, a: x.a, d: x.d, p: x.p, fin: x.fin, sejour: x.fin - x.a, attente: x.fin - x.a - x.d }));
   const moy = k => Math.round(stats.reduce((s, x) => s + x[k], 0) / stats.length * 100) / 100;
-  return { segs, stats, moySejour: moy('sejour'), moyAttente: moy('attente'), total, ordre: segs.map(s => s.n) };
+  return { segs, trace, stats, moySejour: moy('sejour'), moyAttente: moy('attente'), total, ordre: segs.map(s => s.n) };
 }
 
 // remplacement de pages : refs [int], cadres n, algo fifo | lru | opt
