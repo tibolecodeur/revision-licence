@@ -249,7 +249,7 @@ F('appels', 'Vecteurs d\'interruption Linux', '8 bits (0–255) : 0–31 excepti
 F('appels', 'Trappes du cours', 'Division par 0 → 0 · débordement → 4 · instruction interdite → 6 · accès mémoire interdit → 10.');
 
 /* ===== EXERCICES ===== */
-const X = c => U.cas.push({ groupe: 'Séquence 01', officielle: null, ...c });
+const X = c => U.cas.push({ groupe: 'Séquence 1', officielle: null, ...c });
 X({ id: 'unites', titre: 'Unités de mémoire', source: 'Chap. 1', niveau: 1, pitch: 'Conversions bits / octets / Ko / Mo / Go en puissances de 2.',
   regles: `<p>Avec la convention du cours (1 Ko = 2¹⁰ o) :</p><ol><li>Combien de bits dans 2 Ko ?</li><li>Une RAM de 8 Go : combien d'octets (en puissance de 2) ?</li><li>Combien de fichiers de 512 Ko tiennent dans 1 Go ?</li><li>Une clé de 16 Go est pleine à 75 % : combien de Mo restent libres ?</li><li>Combien de valeurs différentes peut-on coder sur 1 octet ?</li></ol>`,
   indices: ['1 Ko = 2¹⁰ o, 1 Mo = 2²⁰ o, 1 Go = 2³⁰ o, et 1 o = 8 bits.', 'Pour une division, écris tout en puissances de 2 et soustrais les exposants.'],

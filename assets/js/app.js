@@ -133,10 +133,10 @@ function shell(ue, active, html, extra = []) {
   const l = (h, t, k) => `<a href="#/ue/${ue}/${h}" class="${active === k ? 'on' : ''}">${t}</a>`;
   app.innerHTML = `<div class="with-side"><nav class="side">
     <a href="#/ue/${ue}" class="${active === 'dash' ? 'on' : ''}">🏠 Tableau de bord</a>
-    <div class="lbl">Cours</div>${d.chapitres.map(c => l('cours/' + c.id, c.icone + ' ' + c.titre, 'c-' + c.id)).join('')}
+    <div class="lbl">Cours</div>${(() => { let g = ''; return d.chapitres.map(c => (c.seq && c.seq !== g ? `<div class="lbl" style="text-transform:none;letter-spacing:0;margin-top:8px">${esc(g = c.seq)}</div>` : '') + l('cours/' + c.id, c.icone + ' ' + c.titre, 'c-' + c.id)).join(''); })()}
     <div class="lbl">S'entraîner</div>
     ${l('quiz/all', '❓ Quiz', 'quiz')}${l('flash/all', '🃏 Flashcards', 'flash')}${d.cardinalites?.length ? l('cardinalites', '🔢 Cardinalités', 'card') : ''}
-    ${d.sql ? l('sql', '🧪 Labo SQL', 'sql') : ''}${l('cas', '📂 ' + (d.casLabel || 'Études de cas'), 'cas')}${l('examen', '⏱️ Examen blanc', 'exam')}
+    ${d.sql ? l('sql', '🧪 Labo SQL', 'sql') : ''}${(d.labs || []).map(x => l(x.route, x.label, 'lab-' + x.route)).join('')}${l('cas', '📂 ' + (d.casLabel || 'Études de cas'), 'cas')}${l('examen', '⏱️ Examen blanc', 'exam')}
     </nav><div id="pane">${html}</div></div>`;
   hydrate($('#pane'), d);
   return $('#pane');

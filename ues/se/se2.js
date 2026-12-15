@@ -1,0 +1,560 @@
+/* UE USSI79 — Séquences 2, 3, 4 : processus et ordonnancement, synchronisation, gestion de la mémoire centrale */
+(() => {
+const U = UES.se, C = U.chapitres;
+C.forEach(c => c.seq ??= 'Séquence 1 · Introduction');
+U.intro = 'Structure de l\'ordinateur, rôle du SE, interruptions et appels système (séq. 1) ; processus, ordonnancement, fork/threads Linux (séq. 2) ; synchronisation et sémaphores (séq. 3) ; mémoire centrale, pagination et remplacement de pages (séq. 4). <b>Cours en cours</b> : le site suivra les prochaines séquences.';
+U.labs = [{ route: 'ordo', label: '⏱️ Simulateur d\'ordonnancement' }, { route: 'pagination', label: '🧠 Simulateur mémoire' }];
+U.groupesCas = ['Séquence 1', 'Séquence 2 — ED1 Ordonnancement', 'Séquence 3 — Synchronisation', 'Séquence 4 — Mémoire'];
+U.casIntro = 'Exercices dirigés du cours (ED1), étude de cas de la séquence 1 et exercices d\'application. Seul l\'exercice 1 de l\'ED1 a un corrigé officiel : les autres corrections sont calculées et vérifiées avec le simulateur du site.';
+U.methode = [
+  'Lis les fiches dans l\'ordre des séquences : chaque séquence réutilise la précédente.',
+  'Par cœur : la séquence d\'une interruption, la commutation de contexte, le graphe à 5 états, les définitions séjour / attente.',
+  'Entraîne-toi aux <b>chronogrammes</b> avec le <a href="#/ue/se/ordo">simulateur d\'ordonnancement</a> (mode entraînement) : c\'est l\'exercice type de l\'examen.',
+  'Fais les conversions d\'adresses et les remplacements de pages dans le <a href="#/ue/se/pagination">simulateur mémoire</a>.',
+  'Refais les exercices de l\'ED1 et l\'étude de cas sans regarder la correction, puis quiz et examen blanc.'
+];
+const graphe = `<div class="mcd-box"><svg viewBox="0 0 640 230" width="640"><defs><marker id="arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<style>.st{fill:var(--ent);stroke:var(--ent-line);stroke-width:1.5}.tr{stroke:currentColor;stroke-width:1.6;fill:none}.lb{font-size:11px;fill:var(--accent)!important;font-weight:700}</style>
+<rect class="st" x="10" y="40" width="100" height="40" rx="20"/><text x="60" y="65" text-anchor="middle" font-weight="700" font-size="13">Nouveau</text>
+<rect class="st" x="180" y="40" width="100" height="40" rx="20"/><text x="230" y="65" text-anchor="middle" font-weight="700" font-size="13">Prêt</text>
+<rect class="st" x="360" y="40" width="100" height="40" rx="20"/><text x="410" y="65" text-anchor="middle" font-weight="700" font-size="13">Élu</text>
+<rect class="st" x="530" y="40" width="100" height="40" rx="20"/><text x="580" y="65" text-anchor="middle" font-weight="700" font-size="13">Terminé</text>
+<rect class="st" x="270" y="170" width="100" height="40" rx="20"/><text x="320" y="195" text-anchor="middle" font-weight="700" font-size="13">Bloqué</text>
+<path class="tr" d="M110 60H178" marker-end="url(#arr5)"/><text class="lb" x="144" y="52" text-anchor="middle">admission</text>
+<path class="tr" d="M280 52H358" marker-end="url(#arr5)"/><text class="lb" x="320" y="44" text-anchor="middle">élection</text>
+<path class="tr" d="M360 70H282" marker-end="url(#arr5)"/><text class="lb" x="320" y="88" text-anchor="middle">préemption</text>
+<path class="tr" d="M460 60H528" marker-end="url(#arr5)"/><text class="lb" x="494" y="52" text-anchor="middle">fin</text>
+<path class="tr" d="M405 80L350 168" marker-end="url(#arr5)"/><text class="lb" x="420" y="130">blocage (E/S, événement)</text>
+<path class="tr" d="M290 168L240 82" marker-end="url(#arr5)"/><text class="lb" x="160" y="130">réveil / déblocage</text></svg></div>`;
+
+/* ===================== SÉQUENCE 2 ===================== */
+C.push({ id: 'processus', seq: 'Séquence 2 · Processus et ordonnancement', icone: '🧬', titre: 'Gestion des processus', resume: 'Chaîne de production, programme vs processus, modèles à 2 et 5 états, files d\'attente, swapping, PCB et commutation.', html: `
+<h2>Pourquoi la notion de processus ?</h2>
+<p>Les systèmes actuels chargent <b>plusieurs programmes en mémoire</b> pour les exécuter de façon concurrente. Il faut donc un contrôle plus ferme, plus de séparation, et pouvoir distinguer un programme en cours d'exécution d'un autre en attente : c'est le <b>processus</b>. La plupart des exigences d'un SE s'expriment par rapport aux processus :</p>
+<ul><li><b>commuter</b> les processus pour maximiser l'utilisation du CPU tout en gardant un temps de réponse acceptable ;</li><li><b>allouer les ressources</b> selon la politique choisie (priorités…) en évitant l'<b>interblocage</b> (deadlock) ;</li><li>supporter la <b>communication entre processus (IPC)</b> et leur création par l'utilisateur.</li></ul>
+<h2>Chaîne de production d'un programme (exemple Linux)</h2>
+<table><tr><th>Étape</th><th>Commande</th><th>Résultat</th></tr>
+<tr><td>1. Saisie du source</td><td><code>vi toto.c</code></td><td>fichier source</td></tr>
+<tr><td>2. Compilation</td><td><code>cc -c toto.c</code></td><td>vérifie la syntaxe, produit le <b>module objet</b> <code>toto.o</code></td></tr>
+<tr><td>3. Édition de liens</td><td><code>ld -o toto toto.o</code></td><td>résout les <b>références externes</b> (bibliothèques, autres modules) → <b>exécutable</b></td></tr>
+<tr><td>4. Chargement / exécution</td><td><code>toto</code></td><td>l'exécutable est monté en mémoire centrale : création du <b>processus</b></td></tr></table>
+<p><b>Programme réentrant</b> : si plusieurs utilisateurs lancent le même programme, une seule copie du code est en mémoire ; il peut exister <b>plusieurs processus</b> du même programme en même temps.</p>
+<h2>Processus ≠ programme</h2>
+<p>Un <b>processus</b> est un <b>programme en cours d'exécution</b> associé à un <b>environnement processeur</b> (CO, PSW, registres) et un <b>environnement mémoire</b> : son <b>contexte</b>. C'est l'<b>instance dynamique</b> d'un programme, son fil d'exécution dans un espace d'adressage protégé. Le programme, lui, est un objet <b>inerte</b> qui peut être exécuté plusieurs fois.</p>
+<p>Le processus doit connaître à chaque instant : le code, le pointeur d'instruction, l'état de la pile, les variables…</p>
+<div class="box"><b>Exemple : <code>cat Chapitre1 Chapitre2 Chapitre3 | grep arbre</code></b><p>Deux processus : <code>cat</code> concatène les fichiers, <code>grep</code> lit sa sortie. <code>grep</code> peut devoir attendre les données de <code>cat</code> : un processus passe par des <b>états</b> différents selon la disponibilité des ressources.</p></div>
+<h2>Modèle à deux états</h2>
+<p>À chaque instant, un processus est <b>en exécution</b> (Running) ou <b>non</b> (Not Running). Un nouveau processus est placé dans l'état Not Running. Le <b>dispatcher</b> (ordonnanceur) bascule le processus en cours dans la file d'attente, enlève ceux qui ont fini, et sélectionne le suivant. Le SE doit représenter chaque processus (état, position en mémoire).</p>
+<p><b>Création</b> d'un processus : soumission d'un travail par lots, connexion d'un utilisateur, ou création par le SE pour une application. <b>Terminaison</b> : instruction Halt d'un batch, déconnexion, fin d'application, erreur/faute — une interruption prévient le SE.</p>
+<h2>Modèle à cinq états</h2>${graphe}
+<table><tr><th>État</th><th>Signification</th></tr>
+<tr><td><b>Nouveau</b></td><td>le SE a créé l'identifiant et les tables, mais n'a pas encore admis le processus ni alloué de ressources</td></tr>
+<tr><td><b>Prêt</b></td><td>attend d'être affecté au processeur</td></tr><tr><td><b>Élu</b></td><td>en cours d'exécution</td></tr>
+<tr><td><b>Bloqué</b></td><td>attend un événement extérieur (E/S, ressource, réponse d'un autre processus)</td></tr>
+<tr><td><b>Terminé</b></td><td>plus exécutable, mais ses données sont encore utiles au SE (comptabilité…)</td></tr></table>
+<div class="two"><div class="box"><b>Non préemptif</b><p>L'élu ne quitte le CPU que s'il <b>se termine</b> ou <b>se bloque</b>. Jamais de transition Élu → Prêt.</p></div>
+<div class="box"><b>Préemptif</b><p>L'élu peut aussi perdre le CPU s'il est <b>réquisitionné</b> pour un autre processus : transition <b>Élu → Prêt</b> (préemption).</p></div></div>
+<h2>Deux files d'attente</h2>
+<ol><li>Un processus admis va dans la <b>file des prêts</b>.</li><li>Pour élire, le SE prend un processus de cette file (FIFO par défaut).</li><li>Quand l'élu s'arrête, il devient : <b>terminé</b> ; <b>prêt</b> (time-out → retour dans la file des prêts) ; ou <b>bloqué</b> (→ file des bloqués).</li><li>Quand l'événement arrive, le processus bloqué passe dans la file des prêts.</li></ol>
+<p>Variante : <b>une file de bloqués par type d'événement</b> (E/S 1, E/S 2…).</p>
+<h2>Processus suspendus : le swapping</h2>
+<p>Sans mémoire virtuelle, tout processus doit être <b>entièrement en mémoire</b>, y compris ceux des files d'attente. Ajouter de la RAM ne règle rien (on crée surtout des processus plus gros). Solution : <b>permuter (swapper)</b> tout ou partie d'un processus <b>bloqué</b> sur le disque pour libérer de la place → nouvel état <b>Suspendu</b>.</p>
+<h2>Sauvegarde du contexte : le PCB</h2>
+<p>En multiprogrammation, un processus s'exécute de façon intermittente ; quand il reprend le CPU il doit retrouver la même situation (même PSW…). On sauvegarde donc ses informations dans le <b>Bloc de Contrôle de Processus (PCB)</b>, entrée de la <b>table des processus</b> du noyau (les PCB sont rangés en listes chaînées). Le noyau a aussi des tables pour les fichiers, les périphériques et l'allocation mémoire.</p>
+<h3>Commutation de P0 vers P1</h3><ol><li>Mettre à jour le PCB de P0.</li><li>Sauvegarder le PCB de P0.</li><li>Reprendre le PCB de P1 sauvegardé auparavant.</li><li>Remettre les registres, le CO… dans l'état décrit par le PCB de P1.</li></ol>
+<div class="box warn"><b>Ne pas confondre</b><p>Changer de <b>mode</b> (utilisateur → superviseur lors d'un appel système) n'est pas changer de <b>processus</b> : le même processus exécute du code noyau.</p></div>
+`});
+
+C.push({ id: 'ordonnancement', seq: 'Séquence 2 · Processus et ordonnancement', icone: '⏱️', titre: 'Ordonnancement des processus', resume: 'Qui, combien de temps, quand ; préemption ; FIFO, SJF, SRT, tourniquet, priorités ; temps de séjour et d\'attente ; famine.', html: `
+<p>Sur un monoprocesseur, un seul processus s'exécute à la fois. L'<b>ordonnanceur</b> choisit <b>quel</b> processus prêt exécuter et <b>combien de temps</b> lui allouer le processeur.</p>
+<h2>Une politique d'ordonnancement répond à 3 questions</h2>
+<ol><li><b>Qui</b> va être exécuté ?</li><li>Pour <b>combien de temps</b> ?</li><li><b>Quand</b> appeler l'ordonnanceur ? À la fin du processus élu, quand il se bloque, quand son quantum expire, quand un nouveau processus devient prêt (surtout s'il est prioritaire), à chaque interruption d'horloge.</li></ol>
+<p>Principes : les processus <b>temps réel</b> ont la plus haute priorité ; on favorise les processus qui utilisent <b>peu le CPU</b> (souvent interactifs).</p>
+<h3>Préemption ou non ?</h3>
+<p>L'ordonnanceur décide quand la liste des prêts change : (1) un processus se termine, (2) l'élu se bloque — <b>pas de préemption</b> ; (3) l'élu repasse prêt, (4) un bloqué devient prêt — <b>préemption possible</b> (on retire le CPU à un processus qui pouvait continuer).</p>
+<h2>Les mesures (définitions du corrigé ED1)</h2>
+<div class="two"><div class="card"><h3>Temps de réponse (séjour)</h3><p><b>T séjour = date de fin − date d'arrivée</b>. Le cours l'appelle aussi « temps de traitement ».</p></div>
+<div class="card"><h3>Temps d'attente</h3><p>Temps passé dans la file des <b>prêts</b>. Sans E/S : <b>T attente = T séjour − T CPU</b>. Avec E/S, on retire aussi les périodes bloquées.</p></div></div>
+<p>Exemple : arrivée à 2 s, fin à 12 s, 6 s de CPU → séjour 10 s, attente 4 s.</p>
+<h2>Les politiques</h2>
+<table><tr><th>Politique</th><th>Sélection</th><th>Préemptif</th><th>Point de vigilance</th></tr>
+<tr><td><b>FIFO / FCFS</b> (PAPS)</td><td>ordre d'arrivée dans la file des prêts</td><td>Non</td><td>l'attente dépend fortement de l'ordre et des durées</td></tr>
+<tr><td><b>SJF</b> (plus court d'abord)</td><td>plus courte durée de calcul</td><td>Non</td><td>la durée doit être connue ou estimée</td></tr>
+<tr><td><b>SRT</b> (plus court temps restant)</td><td>plus court temps <b>restant</b></td><td>Oui</td><td>une arrivée plus courte interrompt le processus courant</td></tr>
+<tr><td><b>Tourniquet (RR)</b></td><td>file FIFO, au plus un <b>quantum</b>, puis retour en queue</td><td>Oui</td><td>quantum trop petit : trop de commutations ; trop grand : ≈ FIFO</td></tr>
+<tr><td><b>Priorité</b></td><td>processus prêt le plus prioritaire ; à égalité, FIFO</td><td>avec ou sans</td><td>risque de <b>famine</b> → vieillissement</td></tr></table>
+<h3>FIFO : l'ordre d'arrivée compte</h3>
+<p>P1 = 24, P2 = 3, P3 = 3, tous à t = 0.</p>
+<table><tr><th>Ordre</th><th>Chronogramme</th><th>Attentes</th><th>Moyenne</th></tr>
+<tr><td>P1, P2, P3</td><td>P1 [0–24] P2 [24–27] P3 [27–30]</td><td>0, 24, 27</td><td><b>17</b></td></tr>
+<tr><td>P2, P3, P1</td><td>P2 [0–3] P3 [3–6] P1 [6–30]</td><td>6, 0, 3</td><td><b>3</b></td></tr></table>
+<p>FIFO n'est <b>pas optimal</b> et n'est <b>pas préemptif</b> : le processus garde le CPU jusqu'à sa fin ou une E/S.</p>
+<h3>Tourniquet (Round Robin)</h3>
+<p>Algorithme ancien, simple, fiable. File FIFO ; nouveaux processus en queue ; l'ordonnanceur prend la tête, arme une <b>minuterie</b> d'un quantum. Si le processus finit avant, il libère le CPU ; sinon la minuterie provoque une <b>interruption</b>, commutation de contexte, retour en <b>queue</b> de file. La commutation doit être bien plus courte que le quantum.</p>
+<p>Exemple du cours (q = 4) : P1 = 20, P2 = 3, P3 = 7 → P1 [0–4] P2 [4–7] P3 [7–11] P1 [11–15] P3 [15–18] P1 [18–30]. Attentes : 10, 4, 11 → moyenne <b>8,33</b>.</p>
+<h3>Priorités</h3>
+<p>Chaque processus a une priorité (entier). Une file FIFO par niveau de priorité ; le CPU va au processus prêt le plus prioritaire. Attention au sens : <b>dans l'exemple du cours, 4 est la plus forte</b> ; <b>dans l'ED1, le plus petit chiffre est le plus fort</b>. Lis toujours l'énoncé.</p>
+<p>Exemple du cours (P1 a5 d5 p3, P2 a3 d1 p1, P3 a2 d2 p3, P4 a1 d1 p4, P5 a0 d8 p2) :</p>
+<table><tr><th></th><th>Chronogramme</th><th>Attente moyenne</th></tr>
+<tr><td>Sans préemption</td><td>P5 [0–8] P4 [8–9] P3 [9–11] P1 [11–16] P2 [16–17] (à égalité P3/P1 : le premier arrivé)</td><td><b>6,6</b></td></tr>
+<tr><td>Avec préemption</td><td>P5 [0–1] P4 [1–2] P3 [2–4] P5 [4–5] P1 [5–10] P5 [10–16] P2 [16–17]</td><td><b>4,2</b></td></tr></table>
+<div class="box ko"><b>Famine</b><p>Les processus peu prioritaires risquent de ne jamais s'exécuter. Solution : le <b>vieillissement</b> (modifier la priorité selon l'âge et l'historique ; le processus change de file). Plus généralement : priorités dynamiques, files à rétroaction.</p></div>
+<div class="box ok"><b>À toi de jouer</b><p>Tous ces exemples sont préchargés dans le <a href="#/ue/se/ordo">simulateur d'ordonnancement</a>.</p></div>
+`});
+
+C.push({ id: 'linux-proc', seq: 'Séquence 2 · Processus et ordonnancement', icone: '🐧', titre: 'Processus et threads sous Linux', resume: 'Caractéristiques d\'un processus UNIX, PID, hiérarchie (init, getty, shell), fork, exec, exit, wait, zombie, threads POSIX.', html: `
+<h2>Un processus UNIX</h2>
+<p>Programme en cours d'exécution caractérisé par : un <b>PID</b> unique ; un <b>espace d'adressage</b> (code, données, pile) ; un <b>état</b> ; l'état des <b>registres</b> à la dernière suspension (CO, PSW, sommet de pile) ; une <b>priorité</b> ; les <b>ressources</b> allouées (fichiers ouverts, mémoire, périphériques) ; les <b>signaux</b> à capturer/masquer/ignorer ; son père, ses fils, son groupe, ses variables d'environnement, ses statistiques…</p>
+<p>La <b>table des processus</b> (une entrée = un PCB) permet au SE de localiser et gérer tous les processus. Sous UNIX le BCP se décompose en une entrée <code>struct proc</code> (<code>&lt;sys/proc.h&gt;</code>) et une <b>zone u</b> <code>struct user</code> (<code>&lt;sys/user.h&gt;</code>). Les processus communiquent entre eux par des <b>appels système</b>.</p>
+<h2>Hiérarchie des processus</h2>
+<ol><li>Le programme d'<b>amorce</b> charge une partie du SE, détecte le matériel, initialise, et crée le <b>processus 0</b> (<i>swapper</i>, gestionnaire des pages).</li><li>Le processus 0 crée <b>init (PID 1)</b> et le <b>démon des pages (PID 2)</b>.</li><li>Les autres processus descendent d'<b>init</b> : il crée un <b>getty</b> par terminal (attend login/mot de passe) ; après connexion, getty est remplacé par <b>login</b> puis un <b>shell</b>, ancêtre de tous les processus de la session (ex. <code>ls -l</code>).</li></ol>
+<ul><li><code>getpid()</code> : PID du processus ; <code>getppid()</code> : PID du père.</li><li>Tout processus a un père, sauf le premier. S'il perd son père, il est <b>adopté par init</b>.</li><li>Père et fils s'exécutent en <b>concurrence</b> (asynchrone). Le père peut suspendre ses fils, les détruire (<code>kill</code>), attendre leur fin (<code>wait</code>), mais pas les renier.</li></ul>
+<h2>fork() : créer par duplication</h2>
+<p><code>fork()</code> attribue un PID au fils, crée son entrée dans la table des processus, <b>duplique l'espace d'adressage</b> du père. Le fils hérite des résultats déjà calculés ; père et fils partagent les fichiers ouverts avant le fork, mais ont chacun leur <b>image mémoire privée</b>.</p>
+<table><tr><th>Valeur de retour de fork()</th><th>Dans…</th></tr><tr><td><b>0</b></td><td>le fils</td></tr><tr><td><b>PID du fils</b></td><td>le père</td></tr><tr><td><b>négative</b></td><td>échec (mémoire insuffisante, limite atteinte)</td></tr></table>
+<p>Les deux continuent <b>à l'instruction qui suit fork()</b>, en temps partagé : l'ordre des affichages n'est pas garanti.</p>
+<pre><code>int a = 20;
+switch (pid = fork()) {
+  case -1: perror("le fork a échoué !"); break;
+  case 0:  printf("ici processus fils, PID %d\\n", getpid()); a += 10;  break;
+  default: printf("ici processus père, PID %d\\n", getpid()); a += 100;
+}
+printf("Fin du Process %d avec a = %d\\n", getpid(), a);
+// fils : a = 30   père : a = 120   (copies séparées de a)</code></pre>
+<h2>exec(), exit(), wait()</h2>
+<ul><li><code>exec()</code> <b>remplace le code</b> du processus par un autre programme. Pour lancer un autre programme : <code>fork()</code> puis <code>exec()</code> dans le fils. Si <code>exec()</code> réussit, <b>il ne revient jamais</b>.</li>
+<li><code>exit(int)</code> : terminaison volontaire ; <code>kill(pid, SIGTERM)</code> : éliminer un autre processus (sous conditions).</li>
+<li>Quand un fils se termine : son état de terminaison est enregistré dans son PCB, la plupart des ressources sont libérées, il passe à l'état <b>zombie</b> (<code>&lt;defunct&gt;</code>). PCB et PID restent jusqu'à ce que le père récupère l'état avec <code>wait(status)</code> ou <code>waitpid(pid, status, options)</code>.</li>
+<li>Si un processus est tué par <code>kill</code>, le signal est aussi envoyé à ses fils.</li></ul>
+<h2>Les threads (processus légers)</h2>
+<p>Processus classique (« lourd ») = un espace d'adressage + <b>un seul</b> fil d'exécution (un CO + une pile). Un processus multi-thread a <b>plusieurs fils d'exécution</b> dans le <b>même espace d'adressage</b>, chacun avec <b>son CO et sa pile privée</b>. Le conteneur s'appelle processus (ou acteur) ; chaque thread est une <b>entité ordonnançable</b>.</p>
+<table><tr><th>Avantage</th><th>Pourquoi</th></tr>
+<tr><td>Commutation plus légère</td><td>entre threads du même processus, on change seulement de pile et de CO, le contexte mémoire reste le même</td></tr>
+<tr><td>Création plus légère</td><td>pas de duplication complète de l'espace d'adressage</td></tr>
+<tr><td>Parallélisme</td><td>dans un même espace d'adressage, exploité sur multiprocesseur / multicœur</td></tr></table>
+<pre><code>int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
+                   void *(*start_routine)(void *), void *arg);   // création
+int pthread_join(pthread_t thread, void **value_ptr);           // attendre un thread
+void pthread_exit(void *value_ptr);                              // terminer le thread</code></pre>
+`});
+
+/* ===================== SÉQUENCE 3 ===================== */
+C.push({ id: 'synchro', seq: 'Séquence 3 · Synchronisation', icone: '🚦', titre: 'Synchronisation et sémaphores', resume: 'Entrelacement, section critique, exclusion mutuelle, propriétés attendues, attente active/passive, sémaphores, mutex, synchronisation.', html: `
+<h2>Entrelacement</h2>
+<p>Un programme est une <b>séquence d'instructions</b> (sa <b>trace</b>). Deux programmes en parallèle progressent à un rythme variable (mémoire virtuelle, accès disque…). S'ils sont <b>indépendants</b>, peu importe ; s'ils sont <b>dépendants</b>, l'exécution globale est un <b>entrelacement</b> des deux séquences et il faut considérer <b>tous les entrelacements possibles</b>.</p>
+<p>Avec P1 = S1;S2 et P2 = S3;S4, il y a <b>6 entrelacements</b> : S1S2S3S4, S1S3S2S4, S1S3S4S2, S3S1S2S4, S3S1S4S2, S3S4S1S2.</p>
+<h3>Exemple : la procédure echo()</h3>
+<pre><code>static char a;          // variable PARTAGÉE
+void echo() {
+  cin >> a;   // saisie
+  cout << a;  // affichage
+}</code></pre>
+<p>Si P1 est interrompu après <code>cin</code> et que P2 exécute <code>echo()</code> en entier, P1 affichera <b>le caractère lu par P2</b>. Le résultat dépend de l'entrelacement : c'est un conflit d'accès à une <b>ressource critique</b> (accès en lecture <b>et</b> écriture ; en lecture seule, pas de conflit).</p>
+<h2>Définitions</h2>
+<table><tr><th>Terme</th><th>Définition</th></tr>
+<tr><td><b>Ressource</b></td><td>toute entité dont un processus a besoin : matérielle (CPU, périphérique) ou logicielle (variable). Caractérisée par un <b>état</b> (libre/occupée) et un <b>nombre de points d'accès</b>. Utilisation : <b>allocation → utilisation → restitution</b>.</td></tr>
+<tr><td><b>Ressource critique</b></td><td>ne peut pas être accédée simultanément (un seul point d'accès) : imprimante, fichier, variable…</td></tr>
+<tr><td><b>Section critique (SC)</b></td><td>partie d'un programme où se produit le conflit d'accès ; son exécution ne doit pas s'entrelacer avec celle d'autres processus</td></tr>
+<tr><td><b>Exclusion mutuelle</b></td><td>empêcher les autres processus d'accéder à un objet partagé tant qu'il est utilisé par un processus</td></tr></table>
+<h3>Protocole d'accès</h3>
+<pre><code>repeat
+  &lt;entrer_Section_Critique&gt;    // demande de permission (attente si SC occupée)
+  &lt;Section_Critique&gt;
+  &lt;quitter_Section_Critique&gt;
+  section restante
+forever</code></pre>
+<p>Exemple : deux crédits concurrents sur le compte 1233 (lire solde, ajouter, écrire) doivent être en SC, sinon un crédit est perdu.</p>
+<h2>Les 5 propriétés d'une bonne solution</h2>
+<ol><li><b>Exclusion mutuelle</b> : au plus un processus en SC à tout instant.</li><li><b>Absence de blocage</b> : si des processus attendent et que la SC est libre, l'un d'eux entre en un temps fini.</li><li><b>Progression</b> : un processus hors SC et hors protocole n'empêche pas les autres d'entrer.</li><li><b>Absence de famine</b> : borne sur le nombre de passages des autres avant le sien (mesure de l'équité).</li><li><b>Code identique</b> pour tous les processus.</li></ol>
+<div class="two"><div class="card"><h3>Attente active</h3><p>Boucle « tant que non(C) » qui teste des variables. Solutions <b>matérielles</b> : inhibition des interruptions, instruction <b>Test-and-Set</b>.</p></div>
+<div class="card"><h3>Attente passive</h3><p>Le processus est <b>endormi</b> (mis en file) et <b>réveillé</b> quand il peut entrer : c'est le principe des <b>sémaphores</b>.</p></div></div>
+
+<h2>Les sémaphores (Dijkstra, 1965)</h2>
+<p>Type abstrait : un compteur + une file d'attente, accessible (après l'initialisation) uniquement par deux opérations <b>atomiques</b> et mutuellement exclusives :</p>
+<table><tr><th>Opération</th><th>Autre nom</th><th>Effet</th></tr>
+<tr><td><code>wait(S)</code></td><td>P(S), <i>Probeer</i></td><td>demande un élément : attend tant que S ≤ 0, puis S = S − 1</td></tr>
+<tr><td><code>signal(S)</code></td><td>V(S), <i>Verhoog</i></td><td>libère un élément : S = S + 1 (réveille un processus en attente)</td></tr></table>
+<h3>Mutex : exclusion mutuelle</h3>
+<p>Un <b>mutex</b> est un sémaphore initialisé à <b>1</b> : un seul processus en SC. Pour autoriser N processus simultanés, initialiser à <b>N</b>.</p>
+<pre><code>Semaphore exm = 1;
+// chaque processus Pi
+repeat
+  wait(exm);      // le 1er passe (exm = 0), les suivants sont bloqués
+  section critique
+  signal(exm);    // exm = 1 : débloque UN processus en attente
+  section restante
+forever</code></pre>
+<h3>Synchronisation : imposer un ordre</h3>
+<p>S1 (dans P1) doit s'exécuter avant S2 (dans P2) : sémaphore <code>synch</code> initialisé à <b>0</b>.</p>
+<pre><code>P1 : S1; signal(synch);        P2 : wait(synch); S2;</code></pre>
+<p>Avec deux sémaphores a = b = 0, on peut réduire les 6 entrelacements à <b>une seule séquence</b>.</p>
+<h3>Alternance forcée HI / HO</h3>
+<pre><code>Semaphore S1 = 1, S2 = 0;
+HI : loop { S1.wait(); printf("HI"); S2.signal(); }
+HO : loop { S2.wait(); printf("HO"); S1.signal(); }
+// affiche HI HO HI HO …</code></pre>
+<div class="box warn"><b>Règle d'initialisation</b><p>Exclusion mutuelle → <b>1</b> (ou N). Synchronisation / « attendre que » → <b>0</b>. Ressources comptées → le <b>nombre disponible</b> au départ.</p></div>
+`});
+
+C.push({ id: 'synchro-classiques', seq: 'Séquence 3 · Synchronisation', icone: '🍽️', titre: 'Problèmes classiques de synchronisation', resume: 'Producteur / consommateur à tampon borné, lecteurs / rédacteurs (dîner des philosophes annoncé).', html: `
+<p>Applications classiques des sémaphores : <b>tampon borné</b> (producteur-consommateur), <b>lecteurs-rédacteurs</b>, <b>dîner des philosophes</b> (annoncé, pas encore détaillé dans le cours).</p>
+<h2>Producteur / consommateur</h2>
+<p>Un tampon de <b>N cases</b> géré en <b>FIFO circulaire</b> : le producteur dépose en <code>b[i]</code>, le consommateur retire en <code>b[j]</code>, chacun repart à 0 après N−1.</p>
+<ol><li>Ne pas produire si le tampon est <b>plein</b>.</li><li>Ne pas retirer si le tampon est <b>vide</b>.</li><li>Ne jamais travailler <b>dans la même case</b>.</li></ol>
+<p>Deux types de ressources : les <b>cases vides</b> (consommées par le producteur) et les <b>cases pleines</b> (consommées par le consommateur) → un sémaphore pour chacune, initialisé au nombre disponible.</p>
+<table><tr><th>Sémaphore</th><th>Init</th><th>Rôle</th></tr><tr><td><code>VIDE</code></td><td><b>N</b></td><td>nombre de cases libres</td></tr><tr><td><code>PLEIN</code></td><td><b>0</b></td><td>nombre de cases pleines</td></tr><tr><td><code>S</code> (mutex)</td><td><b>1</b></td><td>exclusion mutuelle sur l'accès au tampon (indices)</td></tr></table>
+<pre><code>Producteur                       Consommateur
+repeat                           repeat
+  produire v;                      wait(PLEIN);
+  wait(VIDE);                      wait(S);
+  wait(S);                         w = take();   // w = b[out]; out = (out+1) mod N
+  append(v);  // b[in] = v;        signal(S);
+              // in = (in+1) mod N signal(VIDE);
+  signal(S);                       consommer w;
+  signal(PLEIN);                 forever
+forever</code></pre>
+<p>VIDE et PLEIN <b>ne font pas l'exclusion mutuelle</b> : ils synchronisent sur le nombre de cases. C'est S qui protège les sections critiques <code>append</code> / <code>take</code>.</p>
+<div class="box"><b>Trace avec N = 2</b><p>Le consommateur fait <code>wait(PLEIN)</code> avec PLEIN = 0 → <b>bloqué</b>. Le producteur : <code>wait(VIDE)</code> (VIDE = 1), dépôt, <code>signal(PLEIN)</code> → le consommateur est <b>débloqué</b>. Si le producteur dépose 2 fois sans retrait, VIDE = 0 : son 3ᵉ <code>wait(VIDE)</code> le bloque jusqu'au prochain <code>signal(VIDE)</code> du consommateur.</p></div>
+<div class="box warn"><b>Piège classique</b><p>Inverser <code>wait(VIDE)</code> et <code>wait(S)</code> chez le producteur peut provoquer un <b>interblocage</b> : il prend S puis se bloque sur VIDE, et le consommateur ne peut plus prendre S pour libérer une case.</p></div>
+<h2>Lecteurs / rédacteurs</h2>
+<p>Un fichier (ou une BdD) est accédé en lecture et en écriture. Il faut : <b>une seule écriture</b> à la fois, <b>ou</b> une ou plusieurs <b>lectures</b> simultanées (lire ne modifie rien), et les lecteurs ne doivent pas lire une donnée en cours de modification.</p>
+<ul><li>Un <b>rédacteur</b> exclut les rédacteurs <b>et</b> les lecteurs.</li><li>Un <b>lecteur</b> exclut les rédacteurs, <b>pas</b> les autres lecteurs.</li></ul>
+<table><tr><th>Élément</th><th>Init</th><th>Rôle</th></tr><tr><td><code>n_lec</code> (entier)</td><td>0</td><td>nombre de lecteurs en cours</td></tr><tr><td><code>exm</code></td><td>1</td><td>protège la mise à jour de <code>n_lec</code></td></tr><tr><td><code>wrt</code></td><td>1</td><td>exclusion entre rédacteurs, et entre rédacteurs et lecteurs</td></tr></table>
+<pre><code>Rédacteur              Lecteur
+wait(wrt);             wait(exm);
+  écriture               n_lec++;
+signal(wrt);             if (n_lec == 1) wait(wrt);   // le 1er lecteur bloque les rédacteurs
+                       signal(exm);
+                         lecture
+                       wait(exm);
+                         n_lec--;
+                         if (n_lec == 0) signal(wrt); // le dernier lecteur libère
+                       signal(exm);</code></pre>
+<p>Pourquoi compter ? C'est la seule façon pour un lecteur de savoir s'il est <b>le premier</b> (il doit vérifier qu'aucun rédacteur n'écrit) ou <b>le dernier</b> (il doit réveiller un rédacteur).</p>
+<div class="box"><b>Scénario du cours</b><p>Lecteur 1 entre (n_lec = 1, prend wrt). Rédacteur 1 fait <code>wait(wrt)</code> → bloqué. Lecteur 2 entre librement (n_lec = 2). Les lecteurs sortent : au dernier (n_lec = 0), <code>signal(wrt)</code> → Rédacteur 1 écrit. Un lecteur qui arrive pendant l'écriture se bloque sur wrt (et les lecteurs suivants sur exm).</p></div>
+<div class="box warn"><b>Remarque</b><p>Cette solution favorise les lecteurs : un flot continu de lecteurs peut affamer les rédacteurs.</p></div>
+`});
+
+/* ===================== SÉQUENCE 4 ===================== */
+C.push({ id: 'memoire', seq: 'Séquence 4 · Mémoire centrale', icone: '🧠', titre: 'Mémoire centrale et adressage', resume: 'Mono vs multiprogrammation, 3 problèmes du SE, espace d\'adressage, adresses logiques/physiques, MMU, liaison d\'adresses.', html: `
+<h2>Pourquoi gérer la mémoire ?</h2>
+<p><b>Monoprogrammé</b> : la MC est coupée en deux (système + un processus) ; quand le processus attend, le CPU ne fait rien. <b>Multiprogrammé</b> : la MC est découpée pour accueillir plusieurs processus candidats au CPU.</p>
+<h3>Les 3 problèmes à résoudre</h3>
+<ol><li><b>Définir un espace d'adresses par processus</b> : chacun reste indépendant, crée et détruit ses objets sans interférer.</li><li><b>Protéger les processus entre eux</b> : « chacun chez soi », interdire l'accès aux objets des autres.</li><li><b>Attribuer de la mémoire physique</b> et <b>traduire</b> les adresses de l'espace propre du processus en adresses physiques.</li></ol>
+<h2>Espace d'adressage d'un processus</h2>
+<p>Ensemble des adresses auxquelles il a accès : au moins le <b>code</b>, les <b>données</b>, la <b>pile</b> (variables locales) — et le <b>tas</b> (allocation dynamique). C'est l'espace d'adresses <b>logiques</b> ou <b>virtuelles</b>, indépendant de la mémoire physique.</p>
+<p>Le source contient des adresses <b>symboliques</b>, relatives au processus, qu'il faut traduire : c'est le rôle de la <b>MMU</b> (Memory Management Unit, unité de gestion mémoire).</p>
+<h2>Liaison d'adresses : quand traduire ?</h2>
+<table><tr><th>Moment</th><th>Principe</th><th>Conséquence</th></tr>
+<tr><td><b>Compilation</b></td><td>on sait où résidera le processus → <b>code absolu</b></td><td>si l'adresse de début change, il faut <b>recompiler</b> (ex. .COM de MS-DOS)</td></tr>
+<tr><td><b>Chargement</b></td><td>le compilateur produit du <b>code translatable</b> ; le chargeur fait la liaison</td><td>si l'adresse change, il suffit de <b>recharger</b></td></tr>
+<tr><td><b>Exécution</b></td><td>le processus peut être <b>déplacé</b> pendant l'exécution</td><td>nécessite du <b>matériel</b> : la MMU traduit dynamiquement</td></tr></table>
+<p>Rappel de la chaîne : compilateur → module objet → éditeur de liens → chargeur → mémoire.</p>
+<h2>Mémoire virtuelle</h2>
+<p>Contrainte : un processus doit pouvoir être <b>plus grand que la mémoire physique</b>. En <b>1961, J. Fotheringham</b> propose la <b>mémoire virtuelle</b> : le SE garde en MC les parties utilisées et stocke le reste sur disque. Elle se marie bien avec la multiprogrammation (un processus en attente peut quitter la MC).</p>
+<p>Sans mémoire virtuelle : processus chargé à des adresses <b>contiguës</b>. Avec : chargé dans des <b>pages</b> (taille fixe) ou des <b>segments</b> (taille variable) <b>non contigus</b>. Certains systèmes combinent (<b>segmentation paginée</b>).</p>
+<p>Sans mémoire virtuelle, l'adresse va directement sur le bus mémoire ; avec, l'adresse virtuelle passe par la <b>MMU</b> qui la traduit en adresse physique.</p>
+<h3>Principe général de conversion</h3>
+<p>Une adresse logique est un couple <b>(b, d)</b> : numéro de bloc, déplacement dans le bloc. Chaque processus a une <b>table des blocs</b> ; l'entrée b contient l'adresse physique <b>b'</b> du bloc. Adresse physique : <b>r = b' + d</b>.</p>
+`});
+
+C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄', titre: 'Pagination, TLB et remplacement de pages', resume: 'Pages et cadres, calcul p/d, défaut de page, fragmentation interne, partage/protection, TLB, localité, bits P/R/M, FIFO, Belady.', html: `
+<h2>Pages et cadres</h2>
+<p>L'espace logique est découpé en <b>pages</b> de taille fixe ; la mémoire physique en <b>cadres</b> (cases) de la <b>même taille</b>. Charger un programme = placer ses pages dans <b>n'importe quels cadres libres</b>. La <b>table des pages</b> (une par processus) donne, pour chaque page, son cadre.</p>
+<h2>Traduire une adresse</h2>
+<p>Pour une adresse logique <b>L</b> et une taille de page <b>c</b> :</p>
+<div class="mld">p = L div c   (numéro de page, quotient)<br>d = L mod c   (déplacement, reste)<br>L = p·c + d<br>si la page p est dans le cadre y : <b>adresse physique = y·c + d</b></div>
+<p>Avec une taille de page en puissance de 2 (2ⁿ), la traduction est immédiate : les <b>n bits de poids faible</b> donnent d, les bits de poids fort donnent p. La taille est fixée par le matériel (de 512 o à 16 Mo).</p>
+<div class="box"><b>Exemple 1 (pages de 4 octets, table : 0→5, 1→6, 2→1, 3→2)</b><p>L = 0 → p 0, d 0 → 5×4+0 = <b>20</b>. L = 3 → <b>23</b>. L = 4 → p 1, d 0 → 6×4 = <b>24</b>. L = 13 → p 3, d 1 → 2×4+1 = <b>9</b>.</p></div>
+<div class="box"><b>Exemple 2 (pages de 4 Ko)</b><p>Adresse virtuelle 12292 = 3×4096 + 4 → page 3, déplacement 4. Page 3 → cadre 2 : 2×4096 + 4 = <b>8196</b>. Une adresse entre 8192 et 12287 (page 2, non mappée) provoque un <b>défaut de page</b>.</p></div>
+<h2>Défaut de page</h2>
+<p>Accès à une page <b>non présente</b> en mémoire → la MMU provoque un <b>déroutement</b> (trap), le CPU est rendu au SE qui : (1) détermine la page à charger, (2) choisit une page à décharger pour libérer un cadre, (3) lit la page sur le disque, (4) met à jour la table des bits et la table des pages, puis relance le processus.</p>
+<h2>Fragmentation</h2>
+<p>La pagination est une forme de translation dynamique : <b>pas de fragmentation externe</b> (tout cadre libre est utilisable), mais <b>fragmentation interne</b> dans le dernier cadre.</p>
+<div class="box warn"><b>Exemple</b><p>Pages de 2048 o, processus de 72 766 o = 35 pages + 1086 o → <b>36 cadres</b>, fragmentation interne = 2048 − 1086 = <b>962 octets</b>.</p></div>
+<h2>Partage et protection</h2>
+<p>Un éditeur de 30 Ko de code + 5 Ko de données pour 40 utilisateurs : sans partage 40 × 35 = <b>1400 Ko</b> ; en partageant le code : 30 + 40 × 5 = <b>230 Ko</b>. Partager une page = mettre le même numéro de cadre dans la table de plusieurs processus.</p>
+<p>Seul le code/données <b>non modifiables</b> (réentrants) se partagent, en lecture seule. Chaque entrée de table porte des <b>bits de protection</b> (r, w, x) ; une écriture interdite est détectée par le matériel → interruption.</p>
+<h2>Entrée de la table des pages</h2>
+<table><tr><th>Bit</th><th>Rôle</th></tr>
+<tr><td><b>Présence</b> (valide)</td><td>1 : page en mémoire ; 0 : absente → défaut de page</td></tr>
+<tr><td><b>Protection</b></td><td>accès autorisés : lecture / écriture / exécution</td></tr>
+<tr><td><b>Modifié</b> (M, dirty bit)</td><td>positionné par le matériel lors d'une écriture. À l'éviction : M = 1 → <b>réécrire</b> sur disque ; M = 0 → simplement retirer</td></tr>
+<tr><td><b>Référencé</b> (R)</td><td>mis à chaque accès (lecture ou écriture) ; aide à choisir la page à retirer</td></tr></table>
+<h2>TLB : la mémoire associative</h2>
+<p>Pour accélérer la traduction, on garde les dernières correspondances <b>page → cadre</b> dans un petit cache de registres associatifs : le <b>TLB</b> (Translation Look-aside Buffer). Toutes les entrées sont comparées <b>en parallèle</b>.</p>
+<ol><li>La MMU cherche la page dans le TLB. Trouvée et accès conforme → cadre pris directement. Trouvée mais accès non conforme → <b>défaut de protection</b>.</li><li>Sinon, la MMU consulte la table des pages.</li><li>Bit de présence à 1 → elle remplace une entrée du TLB par celle-ci.</li><li>Bit de présence à 0 → <b>défaut de page</b>.</li></ol>
+<h3>Principe de localité</h3>
+<p>Les références se regroupent : <b>dans le temps</b> (une adresse utilisée le sera bientôt : boucles, sous-programmes) et <b>dans l'espace</b> (adresses voisines : parcours de tableau). Conséquence : toutes les pages n'ont pas besoin d'être en mémoire (bit de validité) → moins de mémoire par processus, plus de processus, et des processus plus grands que la mémoire.</p>
+<h2>Remplacement de pages</h2>
+<p>Si aucun cadre n'est libre : choisir une <b>victime</b>, l'écrire sur disque si elle est modifiée, charger la page voulue, mettre à jour les tables, relancer le processus. Sans cadre libre, il faut <b>deux transferts</b> (le temps de traitement double) : d'où l'intérêt du <b>dirty bit</b>.</p>
+<p>Un algorithme est évalué sur une <b>chaîne de références</b> en comptant les défauts pour un nombre de cadres donné. Chaîne du cours : <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code>, 3 cadres.</p>
+<h3>FIFO</h3>
+<p>On remplace la page <b>la plus ancienne</b> en mémoire (tête de file ; une page chargée va en fin de file). Simple, mais pas toujours performant : la plus ancienne peut être une variable très utilisée. Sur la chaîne du cours : <b>15 défauts de page</b>.</p>
+<div class="box ko"><b>Anomalie de Belady</b><p>Avec FIFO, <b>plus de cadres peut donner plus de défauts</b>. Chaîne <code>1 2 3 4 1 2 5 1 2 3 4 5</code> : <b>9 défauts avec 3 cadres, 10 avec 4</b>.</p></div>
+<div class="box"><b>Annoncés au sommaire (complément)</b><p><b>LRU</b> : remplacer la page la moins récemment utilisée (12 défauts sur la chaîne du cours). <b>Optimal</b> : remplacer celle qui servira le plus tard (9 défauts, référence théorique, impossible en pratique). <b>NRU</b> : utilise les bits R et M. Les <b>systèmes segmentés</b> et <b>combinés</b> sont aussi annoncés.</p></div>
+<p>Rejoue tout ça dans le <a href="#/ue/se/pagination">simulateur mémoire</a>.</p>
+`});
+
+/* ===================== QUIZ ===================== */
+const Q = (chap, q, choix, rep, expl, code) => U.quiz.push({ chap, q, choix, rep, expl, code });
+Q('processus', 'Un processus est…', ['un programme en cours d\'exécution avec son contexte', 'un fichier exécutable', 'une bibliothèque', 'un thread du noyau'], 0, 'Instance dynamique d\'un programme, avec un environnement processeur et mémoire.');
+Q('processus', 'Quelle étape résout les références externes ?', ['L\'édition de liens', 'La compilation', 'Le chargement', 'La saisie'], 0, 'ld -o toto toto.o produit l\'exécutable.');
+Q('processus', 'cc -c toto.c produit…', ['le module objet toto.o', 'l\'exécutable toto', 'un processus', 'le source'], 0, 'Compilation : vérification de syntaxe + module objet.');
+Q('processus', 'Un programme réentrant…', ['peut être exécuté par plusieurs processus avec une seule copie en mémoire', 'ne peut être lancé qu\'une fois', 'est toujours un thread', 'se recompile à chaque exécution'], 0, 'Une seule copie du code, plusieurs processus.');
+Q('processus', 'Le contexte d\'un processus comprend notamment…', ['le CO, le PSW, les registres, la pile', 'uniquement le code source', 'le nom de l\'utilisateur', 'la table des vecteurs'], 0, 'Environnement processeur + mémoire.');
+Q('processus', 'Dans le modèle à 5 états, un processus qui attend une E/S est…', ['Bloqué', 'Prêt', 'Élu', 'Nouveau'], 0, 'Il attend un événement extérieur.');
+Q('processus', 'La transition Élu → Prêt s\'appelle…', ['la préemption', 'l\'élection', 'le blocage', 'le réveil'], 0, 'Réquisition du processeur.');
+Q('processus', 'La transition Bloqué → Prêt a lieu…', ['quand l\'événement attendu se produit', 'à l\'expiration du quantum', 'à la création', 'jamais'], 0, 'Réveil / déblocage.');
+Q('processus', 'En ordonnancement non préemptif, l\'élu ne quitte le CPU que…', ['s\'il se termine ou se bloque', 'à chaque interruption d\'horloge', 'à la fin du quantum', 'si un processus plus prioritaire arrive'], 0, 'Jamais Élu → Prêt.');
+Q('processus', 'Un processus « Nouveau »…', ['a ses tables créées mais n\'est pas encore admis', 'est en cours d\'exécution', 'est terminé', 'est sur le disque'], 0, 'Pas encore de ressources allouées.');
+Q('processus', 'Un processus « Terminé » garde ses données pour…', ['la comptabilité du SE', 'pouvoir redémarrer', 'les threads', 'rien'], 0, 'Il n\'est plus exécutable.');
+Q('processus', 'Le swapping consiste à…', ['déplacer sur disque un processus bloqué pour libérer de la mémoire', 'changer de processus élu', 'compresser la RAM', 'dupliquer un processus'], 0, 'Nouvel état : Suspendu.');
+Q('processus', 'Que contient le PCB ?', ['Les informations de gestion du processus (état, registres, ressources…)', 'Le code source', 'La table des vecteurs', 'Les pages du disque'], 0, 'Bloc de Contrôle de Processus, une entrée de la table des processus.');
+Q('processus', 'Lors d\'un time-out, l\'élu va dans…', ['la file des prêts', 'la file des bloqués', 'l\'état terminé', 'le swap'], 0, 'Il reste exécutable.');
+Q('ordonnancement', 'Les 3 questions d\'une politique d\'ordonnancement sont…', ['Qui ? Combien de temps ? Quand ?', 'Où ? Comment ? Pourquoi ?', 'Quoi ? Qui ? Où ?', 'Combien ? Comment ? Qui ?'], 0, 'Qui exécuter, pour combien de temps, quand appeler l\'ordonnanceur.');
+Q('ordonnancement', 'Temps de séjour (réponse) =', ['date de fin − date d\'arrivée', 'date de fin − temps CPU', 'temps CPU − attente', 'date de début − date d\'arrivée'], 0, 'Définition du corrigé ED1.');
+Q('ordonnancement', 'Sans E/S, temps d\'attente =', ['temps de séjour − temps CPU', 'date de fin − date d\'arrivée', 'temps CPU', 'quantum × nombre de passages'], 0, 'Arrivée 2, fin 12, CPU 6 → attente 4.');
+Q('ordonnancement', 'FCFS, P1=24, P2=3, P3=3 arrivés dans cet ordre : attente moyenne ?', ['17', '3', '8,33', '27'], 0, 'Attentes 0, 24, 27.');
+Q('ordonnancement', 'Même processus, ordre P2, P3, P1 : attente moyenne ?', ['3', '17', '6', '9'], 0, 'Attentes 6, 0, 3 : l\'ordre compte beaucoup en FIFO.');
+Q('ordonnancement', 'Quel algorithme est non préemptif ?', ['SJF', 'SRT', 'Tourniquet', 'Priorité préemptive'], 0, 'FIFO et SJF sont non préemptifs.');
+Q('ordonnancement', 'SRT choisit…', ['le processus au plus court temps restant, avec préemption', 'le plus court travail, sans préemption', 'le premier arrivé', 'le plus prioritaire'], 0, 'Shortest Remaining Time.');
+Q('ordonnancement', 'Avec un quantum trop petit, le tourniquet…', ['fait trop de commutations de contexte', 'se comporte comme FIFO', 'provoque une famine', 'devient non préemptif'], 0, 'L\'efficacité CPU baisse.');
+Q('ordonnancement', 'Avec un quantum très grand, le tourniquet…', ['se rapproche de FIFO', 'fait trop de commutations', 'devient SJF', 'bloque les processus'], 0, 'Chacun finit avant l\'expiration.');
+Q('ordonnancement', 'En tourniquet, un processus dont le quantum expire…', ['retourne en queue de file des prêts', 'passe en tête de file', 'est bloqué', 'est terminé'], 0, 'Après une interruption de la minuterie et une commutation.');
+Q('ordonnancement', 'Exemple RR du cours (q=4 ; P1=20, P2=3, P3=7) : attente moyenne ?', ['8,33', '17', '10', '4'], 0, 'Attentes 10, 4, 11.');
+Q('ordonnancement', 'Le risque principal des priorités statiques est…', ['la famine', 'l\'anomalie de Belady', 'la fragmentation', 'l\'interblocage obligatoire'], 0, 'Solution : le vieillissement.');
+Q('ordonnancement', 'Le vieillissement consiste à…', ['augmenter la priorité d\'un processus qui attend longtemps', 'diminuer le quantum', 'supprimer les vieux processus', 'swapper les processus'], 0, 'Priorité dynamique selon l\'âge et l\'historique.');
+Q('ordonnancement', 'Dans l\'ED1, la convention de priorité est…', ['plus petit chiffre = plus forte priorité', 'plus grand chiffre = plus forte priorité', 'aucune priorité', 'ordre alphabétique'], 0, 'Dans l\'exemple du cours, c\'était l\'inverse (4 = plus forte) : lis l\'énoncé.');
+Q('ordonnancement', 'Priorité, à égalité de priorité, on départage par…', ['l\'ordre d\'arrivée (FIFO)', 'la durée la plus courte', 'le PID le plus grand', 'au hasard'], 0, 'Une file FIFO par niveau de priorité.');
+Q('ordonnancement', 'ED1 Ex3 : P1 8, P2 8, P3 10, P4 4 en FIFO. Temps de réponse ?', ['8, 16, 26, 30', '8, 18, 28, 32', '4, 14, 22, 30', '30, 22, 10, 14'], 0, 'Dates de fin successives.');
+Q('ordonnancement', 'ED1 Ex3 en tourniquet q=2 : temps de réponse de P1, P2, P3, P4 ?', ['24, 26, 30, 16', '16, 24, 26, 30', '24, 30, 18, 12', '8, 16, 26, 30'], 0, 'P4 (4 u) finit à 16, P1 à 24, P2 à 26, P3 à 30.');
+Q('linux-proc', 'Valeur de retour de fork() dans le fils :', ['0', 'le PID du fils', 'le PID du père', '-1'], 0, 'Le père reçoit le PID du fils ; −1 en cas d\'échec.');
+Q('linux-proc', 'Après fork(), père et fils reprennent…', ['à l\'instruction qui suit fork()', 'au début du main()', 'à la fin du programme', 'le fils au début, le père après'], 0, 'Chacun avec sa copie des données.');
+Q('linux-proc', 'Programme tfork : a=20, le fils fait a+=10, le père a+=100. Valeurs affichées ?', ['fils 30, père 120', 'fils 130, père 130', 'fils 30, père 130', 'fils 20, père 120'], 0, 'Chacun modifie SA copie de a.');
+Q('linux-proc', 'Combien de « Fin » affiche : printf("Bonjour"); fork(); printf("Fin");', ['2', '1', '3', '4'], 0, 'Un seul Bonjour (avant fork), deux Fin (père + fils).');
+Q('linux-proc', 'Combien de processus après 3 appels fork() successifs (sans condition) ?', ['8', '3', '4', '6'], 0, 'Chaque fork double le nombre : 2³ = 8.');
+Q('linux-proc', 'exec() réussi…', ['ne revient jamais', 'retourne 0', 'retourne le PID', 'crée un fils'], 0, 'Le code du processus est remplacé.');
+Q('linux-proc', 'Pour lancer un autre programme dans un nouveau processus on fait…', ['fork() puis exec() dans le fils', 'exec() puis fork()', 'wait() puis exec()', 'exit() puis fork()'], 0, 'Principe utilisé par le shell.');
+Q('linux-proc', 'Un processus terminé dont le père n\'a pas fait wait() est…', ['zombie', 'orphelin', 'bloqué', 'suspendu'], 0, '<defunct> : PCB et PID conservés.');
+Q('linux-proc', 'Un processus dont le père se termine est adopté par…', ['init (PID 1)', 'le swapper (PID 0)', 'le shell', 'personne'], 0, 'Il change de père.');
+Q('linux-proc', 'Le processus 0 sous UNIX est…', ['le swapper', 'init', 'getty', 'le shell'], 0, 'Il crée init (PID 1) et le démon des pages (PID 2).');
+Q('linux-proc', 'getty est créé par init pour…', ['chaque terminal, et attend les connexions', 'chaque processus', 'gérer la mémoire', 'lancer les threads'], 0, 'Après connexion : login puis shell.');
+Q('linux-proc', 'getppid() renvoie…', ['le PID du père', 'le PID du processus', 'le PID d\'init', 'le nombre de fils'], 0, 'getpid() renvoie le PID du processus lui-même.');
+Q('linux-proc', 'Des threads d\'un même processus partagent…', ['l\'espace d\'adressage', 'leur pile', 'leur compteur ordinal', 'rien'], 0, 'Chaque thread a sa pile et son CO.');
+Q('linux-proc', 'Pourquoi une commutation entre threads du même processus est-elle légère ?', ['On ne change que la pile et le CO, pas le contexte mémoire', 'Il n\'y a pas de CO', 'Les threads ne sont pas ordonnancés', 'Elle passe par le disque'], 0, 'Même espace d\'adressage.');
+Q('linux-proc', 'Quelle primitive attend la fin d\'un thread ?', ['pthread_join', 'pthread_create', 'pthread_exit', 'wait'], 0, 'wait() concerne les processus fils.');
+Q('synchro', 'Avec P1 = S1;S2 et P2 = S3;S4, combien d\'entrelacements ?', ['6', '4', '2', '24'], 0, 'Choisir 2 positions parmi 4 pour S1, S2 : C(4,2) = 6.');
+Q('synchro', 'Une section critique est…', ['la partie de code où se produit le conflit d\'accès à une ressource partagée', 'une partie de code très rapide', 'le noyau', 'une interruption'], 0, 'Son exécution ne doit pas s\'entrelacer.');
+Q('synchro', 'Deux processus qui ne font que LIRE une variable partagée…', ['ne créent pas de conflit', 'doivent être en exclusion mutuelle', 'provoquent un interblocage', 'sont interdits'], 0, 'Le conflit vient des écritures.');
+Q('synchro', 'Les 3 étapes d\'utilisation d\'une ressource :', ['allocation, utilisation, restitution', 'lecture, écriture, fermeture', 'wait, signal, wait', 'création, élection, fin'], 0, 'Elles doivent respecter le nombre de points d\'accès.');
+Q('synchro', 'Laquelle n\'est PAS une propriété attendue d\'une solution d\'exclusion mutuelle ?', ['Priorité au processus le plus rapide', 'Absence de blocage', 'Absence de famine', 'Progression'], 0, 'La solution doit être indépendante de la vitesse.');
+Q('synchro', 'Test-and-Set est une solution…', ['matérielle à attente active', 'logicielle à attente passive', 'de pagination', 'd\'ordonnancement'], 0, 'Comme l\'inhibition des interruptions.');
+Q('synchro', 'wait(S) correspond à…', ['P(S) : attendre que S > 0 puis décrémenter', 'V(S) : incrémenter', 'initialiser S', 'détruire S'], 0, 'P = Probeer.');
+Q('synchro', 'Un mutex est un sémaphore initialisé à…', ['1', '0', 'N', '-1'], 0, 'Un seul processus en SC.');
+Q('synchro', 'Pour que S1 (dans P1) précède S2 (dans P2), on utilise un sémaphore initialisé à…', ['0, avec signal après S1 et wait avant S2', '1, avec wait avant S1', 'N', '0, avec wait après S1'], 0, 'P2 est bloqué tant que P1 n\'a pas signalé.');
+Q('synchro', 'Alternance HI/HO : S1 = 1, S2 = 0. Qui affiche en premier ?', ['HI', 'HO', 'Aucun (interblocage)', 'Au hasard'], 0, 'HI passe S1.wait(), HO est bloqué sur S2.');
+Q('synchro', 'Pour autoriser 3 processus simultanément dans une zone, on initialise le sémaphore à…', ['3', '1', '0', '4'], 0, 'Initialiser à N.');
+Q('synchro-classiques', 'Producteur/consommateur : valeurs initiales de VIDE, PLEIN, S ?', ['N, 0, 1', '0, N, 1', '1, 1, 0', 'N, N, 1'], 0, 'N cases vides, 0 pleine, mutex à 1.');
+Q('synchro-classiques', 'Le producteur fait, dans l\'ordre…', ['wait(VIDE), wait(S), dépôt, signal(S), signal(PLEIN)', 'wait(PLEIN), dépôt, signal(VIDE)', 'wait(S), wait(VIDE), dépôt, signal(PLEIN), signal(S)', 'signal(VIDE), dépôt, wait(PLEIN)'], 0, 'Prendre une case vide, protéger le dépôt, signaler une case pleine.');
+Q('synchro-classiques', 'Que se passe-t-il si le consommateur commence avec un tampon vide ?', ['Il se bloque sur wait(PLEIN)', 'Il lit une case vide', 'Il se bloque sur wait(VIDE)', 'Le producteur se bloque'], 0, 'PLEIN = 0.');
+Q('synchro-classiques', 'VIDE et PLEIN assurent-ils l\'exclusion mutuelle sur le tampon ?', ['Non, c\'est le rôle du sémaphore S', 'Oui', 'Seulement PLEIN', 'Seulement VIDE'], 0, 'Ce sont des sémaphores de synchronisation.');
+Q('synchro-classiques', 'Lecteurs/rédacteurs : un lecteur exclut…', ['les rédacteurs seulement', 'les lecteurs et les rédacteurs', 'personne', 'les autres lecteurs'], 0, 'Les lectures simultanées sont autorisées.');
+Q('synchro-classiques', 'Pourquoi le lecteur incrémente-t-il n_lec ?', ['Pour savoir s\'il est le premier ou le dernier lecteur', 'Pour compter les rédacteurs', 'Pour la priorité', 'Pour le quantum'], 0, 'Le premier bloque les rédacteurs, le dernier les libère.');
+Q('synchro-classiques', 'Que protège le sémaphore exm ?', ['La mise à jour de n_lec', 'L\'écriture dans le fichier', 'La lecture du fichier', 'Le tampon'], 0, 'wrt protège l\'accès à la ressource.');
+Q('synchro-classiques', 'Un lecteur arrive pendant une écriture. Où se bloque-t-il (s\'il est le premier) ?', ['Sur wait(wrt)', 'Sur wait(exm) uniquement', 'Il lit quand même', 'Sur signal(wrt)'], 0, 'Il tient exm pendant ce temps : les lecteurs suivants se bloquent sur exm.');
+Q('memoire', 'Les 3 problèmes de gestion mémoire en multiprogrammation :', ['espace d\'adresses par processus, protection, allocation physique + traduction', 'compilation, liaison, chargement', 'pagination, segmentation, swapping', 'cache, RAM, disque'], 0, 'Indépendance, « chacun chez soi », mémoire physique.');
+Q('memoire', 'Qui traduit les adresses logiques en adresses physiques ?', ['La MMU', 'Le compilateur', 'Le DMA', 'Le TLB seul'], 0, 'Memory Management Unit (le TLB est un cache qui l\'aide).');
+Q('memoire', 'Un code absolu généré à la compilation impose…', ['de recompiler si l\'adresse de début change', 'de recharger seulement', 'une MMU', 'rien'], 0, 'Ex. fichiers .COM MS-DOS.');
+Q('memoire', 'Avec du code translatable lié au chargement, si l\'adresse change il faut…', ['recharger le programme', 'le recompiler', 'redémarrer', 'rien'], 0, 'La liaison est faite par le chargeur.');
+Q('memoire', 'Déplacer un processus en mémoire pendant son exécution nécessite…', ['une liaison à l\'exécution avec une MMU', 'une liaison à la compilation', 'un code absolu', 'un sémaphore'], 0, 'Translation dynamique par le matériel.');
+Q('memoire', 'Qui a proposé la mémoire virtuelle en 1961 ?', ['J. Fotheringham', 'E. Dijkstra', 'E. F. Codd', 'L. Belady'], 0, 'Dijkstra : sémaphores ; Codd : relationnel ; Belady : l\'anomalie.');
+Q('memoire', 'Pages vs segments :', ['pages de taille fixe, segments de taille variable', 'segments fixes, pages variables', 'les deux fixes', 'les deux variables'], 0, 'La segmentation paginée combine les deux.');
+Q('memoire', 'L\'espace d\'adressage d\'un processus contient au moins…', ['code, données, pile', 'le noyau', 'les autres processus', 'le disque'], 0, '+ le tas pour l\'allocation dynamique.');
+Q('pagination', 'Pages de 4 octets, page 0 dans le cadre 5 : adresse physique de L = 3 ?', ['23', '20', '8', '15'], 0, '5 × 4 + 3.');
+Q('pagination', 'Pages de 4 Ko : adresse virtuelle 12292, page 3 → cadre 2. Adresse physique ?', ['8196', '12292', '4100', '8192'], 0, '12292 = 3×4096 + 4 ; 2×4096 + 4 = 8196.');
+Q('pagination', 'Pages de 1 Ko : numéro de page et déplacement de l\'adresse 5000 ?', ['p = 4, d = 904', 'p = 5, d = 0', 'p = 4, d = 1000', 'p = 5, d = 904'], 0, '5000 div 1024 = 4 ; 5000 − 4096 = 904.');
+Q('pagination', 'La pagination provoque…', ['de la fragmentation interne, pas externe', 'de la fragmentation externe, pas interne', 'les deux', 'aucune'], 0, 'Seul le dernier cadre est partiellement rempli.');
+Q('pagination', 'Pages de 2048 o, processus de 72 766 o : nombre de cadres ?', ['36', '35', '37', '72'], 0, '35 pages pleines + 1086 o → 36 cadres, 962 o perdus.');
+Q('pagination', 'Un défaut de page survient quand…', ['on accède à une page absente de la mémoire', 'le TLB est plein', 'une page est modifiée', 'on écrit une page en lecture seule'], 0, 'Le dernier cas est un défaut de protection.');
+Q('pagination', 'Le dirty bit (M) à 0 lors d\'une éviction signifie…', ['pas besoin de réécrire la page sur disque', 'la page doit être réécrite', 'la page est absente', 'la page est partagée'], 0, 'Sa copie disque est encore fidèle.');
+Q('pagination', 'Le TLB est…', ['une mémoire associative qui cache les correspondances page → cadre', 'la table des pages complète', 'un disque rapide', 'le registre de base'], 0, 'Recherche en parallèle.');
+Q('pagination', 'Page trouvée dans le TLB mais accès non conforme aux bits de protection :', ['défaut de protection', 'défaut de page', 'accès normal', 'mise à jour du TLB'], 0, 'Étape 1 de la conversion.');
+Q('pagination', 'Le parcours d\'un tableau illustre surtout la localité…', ['spatiale', 'temporelle', 'aucune', 'des interruptions'], 0, 'Adresses consécutives. Les boucles illustrent la localité temporelle.');
+Q('pagination', 'FIFO sur la chaîne du cours avec 3 cadres : combien de défauts ?', ['15', '12', '9', '20'], 0, 'LRU : 12, optimal : 9.');
+Q('pagination', 'L\'anomalie de Belady :', ['avec FIFO, plus de cadres peut donner plus de défauts', 'LRU fait toujours moins de défauts', 'la TLB ralentit', 'les pages partagées sont modifiées'], 0, '1 2 3 4 1 2 5 1 2 3 4 5 : 9 défauts avec 3 cadres, 10 avec 4.');
+Q('pagination', 'Partage du code d\'un éditeur (30 Ko de code + 5 Ko de données) entre 40 utilisateurs : mémoire nécessaire ?', ['230 Ko', '1400 Ko', '35 Ko', '200 Ko'], 0, '30 + 40 × 5.');
+
+/* ===================== FLASHCARDS ===================== */
+const F = (chap, recto, verso) => U.flash.push({ chap, recto, verso });
+F('processus', 'Chaîne de production (Linux)', 'vi toto.c → cc -c (objet toto.o) → ld (exécutable, références externes) → chargement → processus.');
+F('processus', 'Processus vs programme', 'Programme : objet inerte. Processus : instance dynamique en exécution avec son contexte (CO, PSW, registres, mémoire).');
+F('processus', 'Les 5 états', 'Nouveau, Prêt, Élu, Bloqué, Terminé.');
+F('processus', 'Les 6 transitions', 'Admission, élection, préemption, blocage, réveil, fin.');
+F('processus', 'Préemptif vs non préemptif', 'Non : l\'élu ne sort qu\'en finissant ou en se bloquant. Préemptif : il peut aussi être réquisitionné (Élu → Prêt).');
+F('processus', 'PCB', 'Bloc de Contrôle de Processus : entrée de la table des processus, sauvegarde le contexte pour reprendre plus tard.');
+F('processus', 'Swapping', 'Déplacer un processus bloqué sur disque pour libérer la MC → état Suspendu.');
+F('ordonnancement', 'Les 3 questions d\'une politique', 'Qui ? Pour combien de temps ? Quand appeler l\'ordonnanceur ?');
+F('ordonnancement', 'Temps de séjour / attente', 'Séjour = fin − arrivée. Attente (sans E/S) = séjour − CPU.');
+F('ordonnancement', 'FIFO, SJF, SRT, RR, Priorité', 'FIFO : arrivée, NP · SJF : plus court, NP · SRT : plus court restant, P · RR : quantum, P · Priorité : avec ou sans.');
+F('ordonnancement', 'Choix du quantum', 'Trop petit : trop de commutations. Trop grand : comportement FIFO.');
+F('ordonnancement', 'Famine et remède', 'Les moins prioritaires ne passent jamais → vieillissement (priorité dynamique).');
+F('linux-proc', 'Retour de fork()', '0 dans le fils · PID du fils dans le père · négatif si échec.');
+F('linux-proc', 'fork + exec', 'fork() duplique ; exec() remplace le code (ne revient jamais si succès).');
+F('linux-proc', 'Zombie', 'Fils terminé dont le père n\'a pas fait wait() : PCB et PID conservés (<defunct>).');
+F('linux-proc', 'Hiérarchie UNIX', 'Processus 0 (swapper) → init (PID 1) + démon des pages (PID 2) → getty → login → shell → commandes.');
+F('linux-proc', 'Thread', 'Fil d\'exécution avec son CO et sa pile, partageant l\'espace d\'adressage du processus.');
+F('linux-proc', 'Primitives pthread', 'pthread_create, pthread_join, pthread_exit.');
+F('synchro', 'Section critique', 'Code où se produit le conflit d\'accès à une ressource partagée.');
+F('synchro', 'Exclusion mutuelle', 'Un seul processus à la fois sur l\'objet partagé.');
+F('synchro', '5 propriétés d\'une solution', 'Exclusion mutuelle, absence de blocage, progression, absence de famine, code identique.');
+F('synchro', 'wait / signal', 'wait = P : attendre S > 0 puis S−−. signal = V : S++ (réveille un processus).');
+F('synchro', 'Initialisation d\'un sémaphore', 'Mutex : 1 (ou N) · synchronisation : 0 · ressources : nombre disponible.');
+F('synchro-classiques', 'Producteur / consommateur', 'VIDE = N, PLEIN = 0, S = 1. Prod : wait(VIDE) wait(S) dépôt signal(S) signal(PLEIN).');
+F('synchro-classiques', 'Lecteurs / rédacteurs', 'n_lec = 0, exm = 1, wrt = 1. Le 1er lecteur fait wait(wrt), le dernier signal(wrt).');
+F('memoire', 'MMU', 'Unité matérielle qui traduit adresses virtuelles → physiques.');
+F('memoire', 'Liaison d\'adresses', 'Compilation (code absolu) · chargement (code translatable) · exécution (MMU, déplacement possible).');
+F('memoire', 'Mémoire virtuelle', 'Fotheringham 1961 : seules les parties utiles en MC, le reste sur disque ; pages ou segments non contigus.');
+F('pagination', 'Traduction paginée', 'p = L div c, d = L mod c, physique = cadre(p) × c + d.');
+F('pagination', 'Fragmentation et pagination', 'Pas de fragmentation externe ; fragmentation interne dans le dernier cadre.');
+F('pagination', 'Bits d\'une entrée de table des pages', 'Présence, protection (rwx), Modifié (dirty), Référencé.');
+F('pagination', 'TLB', 'Cache associatif page → cadre, recherche en parallèle.');
+F('pagination', 'Localité', 'Temporelle (boucles, sous-programmes) et spatiale (tableaux).');
+F('pagination', 'FIFO et Belady', 'FIFO remplace la plus ancienne. Belady : plus de cadres peut donner plus de défauts.');
+
+/* ===================== EXERCICES ===================== */
+const X = c => U.cas.push({ officielle: false, ...c });
+const tbl = (head, rows) => `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+// étude de cas séquence 1
+X({ id: 'etude-cas-seq1', groupe: 'Séquence 1', titre: 'Étude de cas : station Linux du service administratif', source: 'USSI79 SEQ1 — Étude de cas', niveau: 3,
+  pitch: 'Couches, périphériques, mémoire, DMA, chronogrammes, interruption et CO, appels système.',
+  regles: `<p>Station Linux monocœur <b>2 GHz</b>, <b>8 Go</b> de RAM, SSD, clavier USB, écran HDMI, imprimante USB. Programme <b>A</b> lit des dossiers sur le SSD ; programme <b>B</b> calcule des statistiques. Système multiprogrammé. Conventions : 1 Go = 1024 Mo, etc.</p>
+  <h3>1. Architecture</h3><ol><li>Nommer les 3 couches, leur rôle, et y placer A, B, Linux et les composants.</li><li>Classer clavier, écran, imprimante, SSD (entrée / sortie / E-S). Rôle du bus ?</li><li>Convertir 8 Go en Mo ; nombre de tops d'horloge par seconde ; pourquoi ce n'est pas le nombre d'instructions ?</li><li>Coupure de courant : un dossier est sur le SSD, un autre seulement en RAM. Que deviennent-ils ?</li></ol>
+  <h3>2. Partage et protection (blocs de 1 Mo)</h3>${tbl(['Zone', 'Intervalle'], [['Noyau', '0–1023'], ['A', '1024–3071'], ['B', '3072–5119'], ['Libre', '5120–8191']])}
+  <ol><li>Mémoire attribuée à A, à B, mémoire libre ?</li><li>Un programme C demande 4 Go résidents immédiatement : possible ? Intérêt de la mémoire virtuelle ?</li><li>A tente d'écrire dans le bloc 3500 : quelle protection et pourquoi ?</li><li>Associer à une fonction du SE : choisir B ; allouer une zone ; transmettre une commande au SSD ; retrouver un dossier.</li></ol>
+  <h3>3. E/S et DMA (intervalle [0 ; 12 ms])</h3><p>A calcule 0–2 ms puis demande une lecture bloquante de <b>64 Ko</b> du SSD vers la RAM à <b>0x00400000</b> ; contrôleur SSD = <b>0x30</b>. DMA transfère 2–8 ms ; routine de fin d'E/S 8–9 ms. Monoprogrammation : A reprend 9–12. Multiprogrammation : B (prêt dès 2) s'exécute jusqu'à l'interruption puis reprend 9–12.</p>
+  <ol><li>Comparer scrutation et interruption.</li><li>Les 4 paramètres du DMA ?</li><li>Compléter les chronogrammes ; période de parallélisme CPU/DMA ?</li><li>Taux d'occupation du CPU dans chaque configuration (routine comprise).</li></ol>
+  <h3>4. Interruption et CO</h3><p>À t = 8 ms, B vient de finir une instruction, CO = <b>0x1008</b>. Le DMA signale la fin (vecteur <b>0x23</b>). Table : 0x21 → 0x2000, <b>0x23 → 0x2400</b>, 0x80 → 0x3000.</p>
+  <ol><li>Gestionnaire à exécuter ? Rôle de la table des vecteurs ?</li><li>CO sauvegardé, CO chargé, CO restauré si B reprend ?</li><li>Étapes de prise en compte (modes, contexte).</li><li>A redevient prêt : doit-il être élu tout de suite ?</li></ol>
+  <h3>5. Appels système, commandes, exceptions</h3><p>E1 : A appelle <code>read()</code> ; E2 : le DMA signale la fin ; E3 : B divise par zéro.</p>
+  <ol><li>Classer E1, E2, E3 (origine, mode du gestionnaire).</li><li><code>cd</code> vs interpréteur vs <code>chdir()</code> (nature, utilisateur, exemple, rôle, exécution).</li><li>Pourquoi passer en mode superviseur ne signifie pas changer de processus ?</li></ol>`,
+  indices: ['Q2 : un intervalle inclusif [a ; b] contient b − a + 1 blocs.', 'Q3.4 : en multiprogrammation le CPU ne s\'arrête jamais sur [0 ; 12].', 'Q4 : le CO sauvegardé est celui du programme interrompu (B), pas celui de A.'],
+  correction: `<h3>1.1 Les couches</h3>${tbl(['Couche', 'Désignation', 'Rôle', 'Éléments'], [['3', 'Logiciels utilisateurs', 'réaliser les tâches de l\'utilisateur', 'programmes A et B'], ['2', 'Système d\'exploitation', 'interface matériel / logiciels, gestion et partage des ressources', 'Linux'], ['1', 'Matériel', 'machine physique', 'CPU 2 GHz, RAM 8 Go, SSD, clavier, écran, imprimante, bus']])}
+  <p><b>1.2</b> Clavier : entrée · écran, imprimante : sortie · SSD : entrée-sortie. Le <b>bus</b> fait communiquer CPU, mémoire et périphériques.</p>
+  <p><b>1.3</b> 8 Go = 8 × 1024 = <b>8192 Mo</b>. 2 GHz = <b>2·10⁹ tops/s</b>. Une instruction peut prendre plusieurs cycles, et le CPU attend parfois la mémoire ou les E/S : tops ≠ instructions.</p>
+  <p><b>1.4</b> Le dossier sur SSD (mémoire de masse, permanente) est <b>conservé</b> ; celui en RAM (volatile) est <b>perdu</b>.</p>
+  <p><b>2.1</b> A : 3071 − 1024 + 1 = <b>2048 Mo (2 Go)</b> · B : <b>2048 Mo</b> · Libre : 8191 − 5120 + 1 = <b>3072 Mo (3 Go)</b>.</p>
+  <p><b>2.2</b> 4 Go = 4096 Mo &gt; 3072 Mo libres → <b>non</b> sans libérer de mémoire. La mémoire virtuelle ne charge que les parties utiles et garde le reste sur disque : elle permet d'exécuter C, mais ne garantit pas 4 Go <b>résidents</b> d'un coup.</p>
+  <p><b>2.3</b> Le bloc 3500 appartient à <b>B</b>. La <b>protection mémoire</b> (MMU / contrôle des bornes) détecte l'accès illicite → <b>trappe</b> (violation mémoire) : signal envoyé à A, arrêté par défaut. Elle garantit que chacun reste « chez soi ».</p>
+  <p><b>2.4</b> Choisir B → gestion du <b>processeur</b> (ordonnancement) · allouer une zone → gestion de la <b>mémoire</b> · commande au SSD → gestion des <b>E/S</b> (pilote) · retrouver un dossier → gestion des <b>objets externes</b> (SGF).</p>
+  <p><b>3.1</b> Scrutation : le <b>CPU</b> interroge l'UE en boucle, il est occupé à attendre. Interruption : le <b>périphérique</b> signale qu'il est prêt, le CPU est libre entre-temps.</p>
+  <p><b>3.2</b> Nombre d'octets : 64 Ko = <b>65 536 o</b> · adresse mémoire : <b>0x00400000</b> · périphérique : <b>0x30</b> · sens : <b>lecture</b> (SSD → RAM).</p>
+  <p><b>3.3</b></p>${tbl(['Ressource', '0–2', '2–8', '8–9', '9–12'], [['CPU mono', 'A', '<i>inactif</i>', 'routine d\'IT', 'A'], ['CPU multi', 'A', 'B', 'routine d\'IT', 'B'], ['DMA', '—', 'transfert pour A', '—', '—']])}<p>Parallélisme CPU/DMA : <b>[2 ; 8 ms]</b> en multiprogrammation (B calcule pendant le transfert).</p>
+  <p><b>3.4</b> Mono : (2 + 1 + 3) / 12 = <b>50 %</b>. Multi : 12 / 12 = <b>100 %</b>.</p>
+  <p><b>4.1</b> Vecteur 0x23 → gestionnaire à <b>0x2400</b>. La table des vecteurs associe à chaque numéro d'interruption l'adresse de son gestionnaire.</p>
+  <p><b>4.2</b> CO sauvegardé : <b>0x1008</b> (celui de B) · CO chargé : <b>0x2400</b> · CO restauré : <b>0x1008</b>.</p>
+  <p><b>4.3</b> Le CPU termine l'instruction en cours de B, détecte l'IT, vérifie la source, passe en <b>mode superviseur</b>, sauvegarde le contexte de B (CO, registre d'état) sur la pile noyau, charge CO = 0x2400, exécute la routine (fin de l'E/S de A : A redevient prêt), restaure le contexte et repasse en mode utilisateur.</p>
+  <p><b>4.4</b> <b>Non</b>. La routine traite l'événement (A passe Bloqué → Prêt) ; c'est l'<b>ordonnanceur</b> qui décide ensuite qui est élu. Ici B reprend de 9 à 12.</p>
+  <p><b>5.1</b></p>${tbl(['Événement', 'Type', 'Origine', 'Mode du gestionnaire'], [['E1 read()', 'appel système', 'logicielle, explicite (A)', 'superviseur'], ['E2 fin DMA', 'interruption matérielle', 'externe (DMA)', 'superviseur'], ['E3 division par 0', 'exception (trappe)', 'instruction fautive de B', 'superviseur (signal à B)']])}
+  <p><b>5.2</b></p>${tbl(['', 'cd', 'chdir()'], [['Nature', 'commande du langage de commandes', 'appel système'], ['Utilisateur', 'l\'utilisateur, dans le shell', 'un programme'], ['Exemple', '<code>cd /home</code>', '<code>chdir("/home")</code>'], ['Rôle', 'demander de changer de répertoire', 'changer le répertoire courant du processus'], ['Exécution', 'analysée par l\'interpréteur (mode utilisateur), qui appelle chdir()', 'routine système en mode superviseur']])}
+  <p><b>5.3</b> Lors d'un appel système, c'est le <b>même processus</b> qui exécute le code noyau : on change de <b>mode</b> (et on sauvegarde le contexte utilisateur), pas de processus. Un changement de processus est une décision de l'ordonnanceur.</p>` });
+
+// ED1
+X({ id: 'ed1-ex1', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'ED1 Ex. 1 : définitions de cours', source: 'ED1 + corrigé officiel', niveau: 1, officielle: true,
+  pitch: 'Chaîne de production, processus, graphe d\'états, ordonnanceur, politiques, temps de réponse et d\'attente.',
+  regles: '<p>Définir : chaîne de production de programmes ; processus ; graphe d\'états d\'un processus ; rôle de l\'ordonnanceur ; principales politiques d\'ordonnancement ; temps de réponse et temps d\'attente.</p>',
+  indices: ['Pense à l\'exemple Linux du cours : toto.c → toto.o → toto → processus.', 'Le graphe a 5 états et 6 transitions.'],
+  correction: tbl(['Notion', 'Définition attendue', 'Points clés'], [
+    ['Chaîne de production', 'Étapes pour passer du source à un exécutable puis à un processus', 'saisie → compilation (objet) → édition de liens (références externes) → chargement → exécution'],
+    ['Processus', 'Instance dynamique d\'un programme en cours d\'exécution, associée à un contexte processeur et un environnement mémoire', 'contexte : CO, PSW, registres, code, données, pile ; PCB ; deux exécutions = deux processus (PID distincts)'],
+    ['Graphe d\'états', 'États successifs d\'un processus et événements de transition', 'nouveau, prêt, élu, bloqué, terminé ; admission, élection, préemption, blocage, réveil, fin'],
+    ['Ordonnanceur', 'Composant du SE qui sélectionne un processus prêt et détermine l\'allocation du CPU', 'qui, combien de temps, quand réévaluer (fin, blocage, quantum, arrivée, horloge)'],
+    ['Politiques', 'Règles de sélection et de durée d\'allocation', 'FIFO, SJF, SRT, RR (quantum), priorité avec ou sans préemption'],
+    ['Temps de réponse', 'Durée entre l\'arrivée et la terminaison', 'T séjour = fin − arrivée (arrivée 2, fin 12 → 10 s)'],
+    ['Temps d\'attente', 'Durée cumulée dans la file des prêts', 'sans E/S : séjour − CPU (10 − 6 = 4 s) ; avec E/S, retirer aussi les périodes bloquées']]) });
+const gantt = segs => `<div class="mld">${segs}</div>`;
+X({ id: 'ed1-ex2-q1', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'ED1 Ex. 2 Q1 : FIFO, priorité, tourniquet', source: 'ED1', niveau: 2,
+  pitch: '5 processus soumis quasi simultanément : comparer 3 politiques.',
+  regles: `<p>A, B, C, D, E soumis dans cet ordre, quasi simultanément, sans E/S. Durées : <b>10, 6, 2, 4, 8 s</b>.</p><ol><li>Temps de réponse de chacun et moyenne en <b>FIFO</b>.</li><li>Idem avec <b>priorités</b> A=3, B=5, C=2, D=1, E=4 (<b>plus petit = plus fort</b>).</li><li>Idem en <b>tourniquet q = 2 s</b>, ordre initial FIFO.</li></ol>`,
+  indices: ['Tous arrivent à t = 0 : temps de réponse = date de fin.', 'Tourniquet : A B C D E A B D E A B E A E A (C finit au 1er passage).'],
+  correction: `<h3>FIFO</h3>${gantt('A [0–10] B [10–16] C [16–18] D [18–22] E [22–30]')}<p>Réponses : A 10, B 16, C 18, D 22, E 30 → moyenne <b>19,2 s</b>.</p>
+  <h3>Priorité</h3>${gantt('D [0–4] C [4–6] A [6–16] E [16–24] B [24–30]')}<p>Réponses : A 16, B 30, C 6, D 4, E 24 → moyenne <b>16 s</b>.</p>
+  <h3>Tourniquet q = 2</h3>${gantt('A [0–2] B [2–4] C [4–6] D [6–8] E [8–10] A [10–12] B [12–14] D [14–16] E [16–18] A [18–20] B [20–22] E [22–24] A [24–26] E [26–28] A [28–30]')}<p>Réponses : A 30, B 22, C 6, D 16, E 28 → moyenne <b>20,4 s</b>.</p>
+  ${tbl(['Politique', 'A', 'B', 'C', 'D', 'E', 'Moyenne'], [['FIFO', 10, 16, 18, 22, 30, '19,2'], ['Priorité', 16, 30, 6, 4, 24, '16'], ['Tourniquet q=2', 30, 22, 6, 16, 28, '20,4']])}
+  <p><a href="#/ue/se/ordo">Rejoue-le dans le simulateur</a> (préréglage « ED1 Ex. 2 Q1 »).</p>` });
+X({ id: 'ed1-ex2-q2', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'ED1 Ex. 2 Q2 : priorités avec arrivées décalées', source: 'ED1', niveau: 2,
+  pitch: 'Priorité non préemptive puis préemptive.',
+  regles: `<p>Mêmes processus : arrivées B 0, A 2, E 3, C 5, D 5 ; durées A 10, B 6, C 2, D 4, E 8 ; priorités A 3, B 5, C 2, D 1, E 4 (plus petit = plus fort). Tracer l'exécution en <b>non préemptif</b> puis en <b>préemptif</b>.</p>`,
+  indices: ['Instants de décision non préemptif : 0, 6, 10, 12, 22.', 'Préemptif : à t = 2, A (3) est plus prioritaire que B (5) ; à t = 5, D (1) arrive.'],
+  correction: `<h3>Non préemptif</h3>${gantt('B [0–6] D [6–10] C [10–12] A [12–22] E [22–30]')}
+  ${tbl(['', 'A', 'B', 'C', 'D', 'E', 'Moy.'], [['Fin', 22, 6, 12, 10, 30, ''], ['Séjour', 20, 6, 7, 5, 27, '13'], ['Attente', 10, 0, 5, 1, 19, '7']])}
+  <h3>Préemptif</h3>${gantt('B [0–2] A [2–5] D [5–9] C [9–11] A [11–18] E [18–26] B [26–30]')}
+  ${tbl(['', 'A', 'B', 'C', 'D', 'E', 'Moy.'], [['Fin', 18, 30, 11, 9, 26, ''], ['Séjour', 16, 30, 6, 4, 23, '15,8'], ['Attente', 6, 24, 4, 0, 15, '9,8']])}
+  <p>Décisions préemptives : t=2 A préempte B ; t=5 D préempte A ; t=9 C ; t=11 A reprend ; t=18 E ; t=26 B reprend. Le préemptif sert mieux les processus prioritaires (D, C) au prix de B, le moins prioritaire.</p>` });
+X({ id: 'ed1-ex3', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'ED1 Ex. 3 : QCM temps de réponse', source: 'ED1', niveau: 1,
+  pitch: 'P1 8, P2 8, P3 10, P4 4 : FIFO, priorité, tourniquet.',
+  regles: `<p>P1 (8 u, prio 4), P2 (8 u, prio 3), P3 (10 u, prio 1), P4 (4 u, prio 2), soumis dans cet ordre ; plus petite valeur = plus forte priorité.</p><ol><li>FIFO : (1) 8,16,26,30 (2) 8,18,28,32 (3) 4,14,22,30</li><li>Priorité : (1) 8,16,26,30 (2) 30,22,10,14 (3) 8,16,20,30</li><li>« Quantum de priorité » Q = 2, ordre FIFO : (1) 16,24,26,30 (2) 24,26,30,16 (3) 24,30,18,12</li></ol>`,
+  indices: ['Le document du prof précise : pour Q3, on applique un tourniquet simple, les priorités ne sont pas utilisées.'],
+  correction: `<p><b>Q1 → réponse 1</b> : P1 [0–8] P2 [8–16] P3 [16–26] P4 [26–30].</p><p><b>Q2 → réponse 2</b> : P3 [0–10] P4 [10–14] P2 [14–22] P1 [22–30] → 30, 22, 10, 14.</p>
+  <p><b>Q3 → réponse 2</b> : tourniquet q = 2 → P4 finit à 16, P1 à 24, P2 à 26, P3 à 30 → <b>24, 26, 30, 16</b>.</p>
+  <div class="box warn"><b>Remarque du prof</b><p>« Quantum de priorité » est ambigu : le corrigé correspond à un tourniquet sans priorité. Avec une priorité stricte (priorités toutes distinctes), on retrouverait les dates de la Q2.</p></div>` });
+const etats = { E: ['Élu', 'var(--accent)', '#fff'], P: ['Prêt', 'var(--surface-2)', 'var(--ink)'], ES: ['En E/S', 'var(--ok)', '#fff'], AES: ['Att. E/S', 'var(--warn)', '#fff'], T: ['', 'transparent', 'var(--ink)'] };
+const chrono = (rows, end, step) => { const n = end / step; return `<div class="res" style="max-height:none"><table><tr><th></th>${Array.from({ length: n }, (_, i) => `<th style="font-size:.7em;padding:3px">${i * step}</th>`).join('')}</tr>${rows.map(([name, segs]) => {
+  const cells = []; segs.forEach(([s, e, st]) => { for (let t = s; t < e; t += step) cells.push(st); }); while (cells.length < n) cells.push('T');
+  return `<tr><th>${name}</th>${cells.map(st => `<td title="${etats[st][0]}" style="background:${etats[st][1]};color:${etats[st][2]};font-size:.62em;padding:3px;text-align:center">${st === 'T' ? '' : st}</td>`).join('')}</tr>`; }).join('')}</table></div>
+  <p class="muted">E = élu · P = prêt · ES = en E/S (disque) · AES = en attente d'E/S (disque occupé) · case vide = terminé.</p>`; };
+X({ id: 'ed1-ex4', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'ED1 Ex. 4 : SCHED_FIFO / SCHED_RR avec disque', source: 'ED1', niveau: 3,
+  pitch: 'Chronogramme Linux à 4 processus, 2 classes et un disque partagé.',
+  regles: `<p>Monoprocesseur Linux, un <b>disque</b> en accès exclusif non réquisitionnable (requêtes servies à l'ancienneté). États : exécution, attente d'E/S, en E/S, attente du processeur.</p>
+  <ul><li>P1, P2 : <b>SCHED_FIFO</b> (CPU au plus prioritaire ; préemption par un processus de même classe plus prioritaire).</li><li>P3, P4 : <b>SCHED_RR</b>, quantum <b>10 ms</b>, tourniquet.</li><li>SCHED_FIFO toujours plus prioritaire que SCHED_RR. <b>Plus grande valeur = plus forte priorité</b>.</li></ul>
+  ${tbl(['Processus', 'Classe', 'Prio', 'Phases (ms)'], [['P1', 'FIFO', 50, 'CPU 40 → Disque 50 → CPU 30 → Disque 40 → CPU 10'], ['P2', 'FIFO', 49, 'CPU 30 → Disque 80 → CPU 70 → Disque 20 → CPU 10'], ['P3', 'RR', 49, 'CPU 40 → Disque 40 → CPU 10'], ['P4', 'RR', 49, 'CPU 100']])}
+  <p>Tous prêts à t = 0 ; P3 précède P4 dans la file du tourniquet ; commutations négligées. Établir le chronogramme (prêt, élu, attente d'E/S, en E/S).</p>`,
+  indices: ['Tant qu\'un processus SCHED_FIFO est prêt, P3 et P4 ne passent pas.', 'À t = 70, P2 veut le disque mais P1 l\'occupe jusqu\'à 90 : P2 attend, le CPU va enfin au tourniquet.', 'À t = 210, P1 sort du disque et préempte P2 (50 > 49, même classe).'],
+  correction: `<p>Proposition de correction (calculée pas à pas, à confronter au corrigé du prof) :</p>
+  ${chrono([['P1', [[0, 40, 'E'], [40, 90, 'ES'], [90, 120, 'E'], [120, 170, 'AES'], [170, 210, 'ES'], [210, 220, 'E']]],
+    ['P2', [[0, 40, 'P'], [40, 70, 'E'], [70, 90, 'AES'], [90, 170, 'ES'], [170, 210, 'E'], [210, 220, 'P'], [220, 250, 'E'], [250, 270, 'ES'], [270, 280, 'E']]],
+    ['P3', [[0, 70, 'P'], [70, 80, 'E'], [80, 120, 'P'], [120, 130, 'E'], [130, 140, 'P'], [140, 150, 'E'], [150, 160, 'P'], [160, 170, 'E'], [170, 210, 'AES'], [210, 250, 'ES'], [250, 260, 'P'], [260, 270, 'E']]],
+    ['P4', [[0, 80, 'P'], [80, 90, 'E'], [90, 130, 'P'], [130, 140, 'E'], [140, 150, 'P'], [150, 160, 'E'], [160, 250, 'P'], [250, 260, 'E'], [260, 280, 'P'], [280, 340, 'E']]]], 340, 10)}
+  ${tbl(['t (ms)', 'Événement'], [['0', 'P1 (FIFO, 50) élu'], ['40', 'P1 → disque (40–90) ; P2 (FIFO) élu'], ['70', 'P2 veut le disque, occupé → attente ; tourniquet : P3 (70–80), P4 (80–90)'], ['90', 'P1 sort du disque → élu (90–120) ; disque à P2 (90–170)'], ['120', 'P1 veut le disque → attente ; tourniquet P3, P4, P3, P4, P3 (120–170) : P3 a fini ses 40 ms'],
+    ['170', 'P2 sort du disque → élu ; disque à P1 (170–210) ; P3 attend le disque'], ['210', 'P1 sort du disque, préempte P2 → P1 finit à 220 ; disque à P3 (210–250)'], ['220', 'P2 reprend (30 ms restantes) → 250, puis disque (250–270)'], ['250', 'P3 prêt ; tourniquet : P4 (250–260), P3 (260–270, fin)'], ['270', 'P2 sort du disque → élu, fin à 280'], ['280', 'P4 seul : 60 ms restantes → fin à 340']])}
+  <p><b>Fins</b> : P1 220 ms, P3 270 ms, P2 280 ms, P4 340 ms.</p>` });
+
+// Séquence 3
+X({ id: 'sem-ordre', groupe: 'Séquence 3 — Synchronisation', titre: 'Imposer un ordre avec des sémaphores', source: 'Exercice d\'application', niveau: 2,
+  pitch: 'Réduire les entrelacements, alternance, ordre entre 3 processus.',
+  regles: `<ol><li>P1 exécute S1 puis S2, P2 exécute S3 puis S4. Lister les entrelacements possibles.</li><li>Avec deux sémaphores, imposer l'ordre unique <b>S1 → S3 → S4 → S2</b>. Valeurs initiales et placement des wait/signal ?</li><li>Trois processus affichent « A », « B », « C » en boucle. Faire afficher <b>ABCABC…</b>.</li><li>Dans l'alternance HI/HO du cours, que se passe-t-il si on initialise S1 = 0 et S2 = 0 ?</li></ol>`,
+  indices: ['Synchronisation → sémaphore initialisé à 0 : celui qui attend fait wait, celui qui autorise fait signal.', 'Pour ABC : un sémaphore par processus, un seul initialisé à 1.'],
+  correction: `<p><b>1.</b> 6 entrelacements : S1S2S3S4, S1S3S2S4, S1S3S4S2, S3S1S2S4, S3S1S4S2, S3S4S1S2.</p>
+  <p><b>2.</b> a = 0, b = 0 :</p><pre><code>P1 : S1; signal(a); wait(b); S2;
+P2 : wait(a); S3; S4; signal(b);</code></pre>
+  <p><b>3.</b> sA = 1, sB = 0, sC = 0 :</p><pre><code>PA : loop { wait(sA); print("A"); signal(sB); }
+PB : loop { wait(sB); print("B"); signal(sC); }
+PC : loop { wait(sC); print("C"); signal(sA); }</code></pre>
+  <p><b>4.</b> Les deux processus se bloquent dès leur premier wait : <b>interblocage</b>, rien ne s'affiche.</p>` });
+X({ id: 'sem-prodcons', groupe: 'Séquence 3 — Synchronisation', titre: 'Trace producteur / consommateur', source: 'Exercice d\'application', niveau: 2,
+  pitch: 'Suivre les valeurs de VIDE, PLEIN et S, repérer les blocages.',
+  regles: `<p>Tampon de <b>N = 2</b> cases ; VIDE = 2, PLEIN = 0, S = 1. Le scénario : (1) le consommateur tente un retrait ; (2) le producteur dépose m1 ; (3) le producteur dépose m2 ; (4) le producteur tente de déposer m3 ; (5) le consommateur retire ; (6) le consommateur retire.</p><ol><li>Donner après chaque étape VIDE, PLEIN, et qui est bloqué.</li><li>Pourquoi l'ordre wait(VIDE) puis wait(S) est-il important pour le producteur ?</li></ol>`,
+  indices: ['Un wait sur un sémaphore à 0 bloque ; un signal débloque un processus en attente (qui consomme alors l\'unité).'],
+  correction: `${tbl(['Étape', 'VIDE', 'PLEIN', 'Qui est bloqué ?'], [['Départ', 2, 0, '—'], ['1. consommateur : wait(PLEIN)', 2, 0, '<b>consommateur bloqué</b> (PLEIN = 0)'], ['2. producteur : wait(VIDE), dépôt m1, signal(PLEIN)', 1, '0', 'le signal <b>réveille le consommateur</b> (il consomme l\'unité) ; il retire m1 et fait signal(VIDE) → VIDE = 2'], ['3. dépôt m2', 1, 1, 'personne'], ['4. dépôt m3', 0, 2, 'personne : tampon plein'], ['5. retrait', 1, 1, 'personne'], ['6. retrait', 2, 0, 'personne']])}
+  <p class="muted">Variante si le consommateur ne retire pas à l'étape 2 : après m1 et m2, VIDE = 0 et un 3ᵉ dépôt bloque le producteur sur wait(VIDE) jusqu'au prochain retrait.</p>
+  <p><b>2.</b> Si le producteur prend S puis se bloque sur VIDE (tampon plein), le consommateur ne peut plus prendre S pour libérer une case : <b>interblocage</b>. On attend toujours la ressource comptée <b>avant</b> le mutex.</p>` });
+X({ id: 'fork-exos', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'fork() : compter les processus et les affichages', source: 'Exercice d\'application', niveau: 2,
+  pitch: 'Prédire ce qu\'affichent des programmes avec fork().',
+  regles: `<ol><li><code>printf("Bonjour"); fork(); printf("Fin");</code> : combien de « Fin » ?</li><li><code>fork(); fork(); fork(); printf("x");</code> : combien de « x » ?</li><li><code>if (fork() == 0) printf("A"); else printf("B");</code> : qu'affiche le programme ?</li><li>Programme tfork du cours (a = 20, fils a += 10, père a += 100) : valeurs finales affichées ?</li><li>Un fils se termine avant que le père fasse wait(). Dans quel état est-il ? Et si le père meurt sans faire wait() ?</li></ol>`,
+  indices: ['Chaque fork() double le nombre de processus qui exécutent la suite.'],
+  correction: `<ol><li><b>2</b> (père + fils) ; « Bonjour » une seule fois (avant le fork, si le tampon de sortie est vidé).</li><li>2³ = <b>8</b> processus → 8 « x ».</li><li>« A » (fils) et « B » (père), <b>dans un ordre non garanti</b>.</li><li>Fils : <b>30</b>, père : <b>120</b> — chacun modifie sa propre copie.</li><li><b>Zombie</b> jusqu'au wait du père ; si le père meurt, le fils est <b>adopté par init</b>, qui récupère son état.</li></ol>` });
+// Séquence 4
+X({ id: 'mem-traduction', groupe: 'Séquence 4 — Mémoire', titre: 'Traduire des adresses paginées', source: 'Exercice d\'application', niveau: 2,
+  pitch: 'Calculer p, d et l\'adresse physique, repérer un défaut de page.',
+  regles: `<p>Pages de <b>1 Ko</b> (1024 o). Table des pages : page 0 → cadre 7, page 1 → cadre 3, page 2 → <i>absente</i>, page 3 → cadre 0, page 4 → cadre 5.</p><ol><li>Traduire les adresses logiques <b>500</b>, <b>1024</b>, <b>3100</b>, <b>2500</b>, <b>4500</b>.</li><li>Combien de bits faut-il pour le déplacement ?</li><li>Un processus de 4 300 octets : nombre de pages et fragmentation interne ?</li></ol>`,
+  indices: ['p = L div 1024, d = L mod 1024, physique = cadre × 1024 + d.'],
+  correction: `${tbl(['L', 'p', 'd', 'Cadre', 'Adresse physique'], [[500, 0, 500, 7, '7×1024 + 500 = <b>7668</b>'], [1024, 1, 0, 3, '<b>3072</b>'], [3100, 3, 28, 0, '<b>28</b>'], [2500, 2, 452, '—', '<b>défaut de page</b> (page absente)'], [4500, 4, 404, 5, '5×1024 + 404 = <b>5524</b>']])}
+  <p><b>2.</b> 1024 = 2¹⁰ → <b>10 bits</b> de déplacement.</p><p><b>3.</b> 4300 = 4×1024 + 204 → <b>5 pages</b>, fragmentation interne = 1024 − 204 = <b>820 octets</b>.</p>` });
+X({ id: 'mem-remplacement', groupe: 'Séquence 4 — Mémoire', titre: 'Remplacement de pages FIFO', source: 'Exemples du cours + application', niveau: 2,
+  pitch: 'Compter les défauts de page, vérifier l\'anomalie de Belady.',
+  regles: `<ol><li>Chaîne du cours <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code>, 3 cadres, FIFO : nombre de défauts ?</li><li>Chaîne <code>1 2 3 4 1 2 5 1 2 3 4 5</code> en FIFO avec 3 puis 4 cadres.</li><li>Chaîne <code>1 2 3 1 4 1 2 5</code>, 3 cadres : FIFO, puis LRU (complément).</li></ol>`,
+  indices: ['FIFO : la victime est la page chargée depuis le plus longtemps (un accès réussi ne la rajeunit pas).', 'LRU : la victime est la moins récemment utilisée.'],
+  correction: `<p><b>1.</b> <b>15</b> défauts (LRU : 12, optimal : 9).</p><p><b>2.</b> 3 cadres : <b>9</b> défauts ; 4 cadres : <b>10</b> défauts → <b>anomalie de Belady</b>.</p>
+  <p><b>3.</b> FIFO : 1F 2F 3F 1 4F(remplace 1) 1F(remplace 2) 2F(remplace 3) 5F(remplace 4) → <b>7 défauts</b>. LRU : 1F 2F 3F 1 4F(remplace 2) 1 2F(remplace 3) 5F(remplace 4) → <b>6 défauts</b>.</p>
+  <p>Vérifie chaque étape dans le <a href="#/ue/se/pagination">simulateur mémoire</a>.</p>` });
+})();

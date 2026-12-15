@@ -4,7 +4,7 @@ Site de révision statique (HTML/CSS/JS, sans build) pour les UE de la licence i
 
 **UE disponibles :**
 - Systèmes d'Information & Bases de Données (cours de F. Baune)
-- Principes fondamentaux des Systèmes d'exploitation — USSI79 (cours de P. Sweid, séquence 01 ; cours en cours)
+- Principes fondamentaux des Systèmes d'exploitation — USSI79 (cours de P. Sweid, séquences 1 à 4 ; cours en cours) : simulateur d'ordonnancement (FIFO, SJF, SRT, tourniquet, priorités) et simulateur mémoire (remplacement de pages, traduction d'adresses)
 
 ### SI & BDD
 
