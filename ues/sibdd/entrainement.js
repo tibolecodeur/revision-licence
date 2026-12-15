@@ -215,4 +215,32 @@ K('Bouteille', 'Correspondre', 'Vin', '1,1', '0,n', 'Chaque bouteille est d\'un 
 K('Avion', 'EstDeType', 'TypeAvion', '1,1', '0,n', 'Un avion appartient à un type (A320, B747…). Un type peut regrouper plusieurs avions.', 'Les nombres de places dépendent du type → attributs de TypeAvion.'),
 K('Livre', 'EstEmprunte', 'Emprunt', '0,n', '1,1', 'Un livre peut être emprunté plusieurs fois ; chaque emprunt concerne un livre.', 'Médiathèque : « chaque sortie de livre est enregistrée comme emprunt ».')
 ];
+
+U.quiz.push(...[
+Q('mcd', 'Dans l\'exemple naturaliste du cours, la cardinalité côté Zone dans Appartient (Zone–Réserve) est…', ['1,1(R)', '0,n', '1,n', '0,1'], 0, 'Une zone appartient à une seule réserve et n\'a de sens que dans celle-ci.'),
+Q('mcd', 'Une cardinalité minimale à 0 signifie…', ['une participation facultative', 'une participation obligatoire', 'au plus une participation', 'aucune participation possible'], 0, 'Min 0 = facultatif, min 1 = obligatoire.'),
+Q('mcd', 'Dans une facture, totalLigne = qtyLigne × tarifUnitaire. Que faire de totalLigne au MCD ?', ['Le supprimer (attribut calculé)', 'Le garder sur LigneFacture', 'Le mettre sur Facture', 'En faire une entité'], 0, 'Principe de non-redondance et d\'intégrité.'),
+Q('mcd', 'Appartement est relié à Immeuble qui porte adresseImmeuble. Que faire de adresseAppartement ?', ['Le supprimer (redondance indirecte)', 'Le garder', 'Le découper en numéro/voie', 'En faire l\'identifiant'], 0, 'Elle se retrouve via l\'association.'),
+Q('mcd-avance', 'Permis de conduire : quels sont les pivots de la contrainte Conduit + Nécessite ⊂ Possède ?', ['Personne et Permis', 'Véhicule seul', 'Véhicule et Permis', 'Personne et Véhicule'], 0, 'On compare des couples (Personne, Permis).'),
+Q('mcd-avance', '« On ne peut être inscrit à un stage que si on l\'a demandé » :', ['Inscrit ⊂ Demandeur (inclusion)', 'X entre Inscrit et Demandeur', 'Simultanéité', 'CIF'], 0, 'Exemple du cours.'),
+Q('mcd-avance', '« On ne peut pas être formateur et stagiaire du même stage » :', ['Exclusion (X)', 'Totalité (T)', 'Inclusion (I)', 'Partition (XT)'], 0, 'Intersection vide, mais on peut n\'être ni l\'un ni l\'autre.'),
+Q('mcd-avance', 'Les contraintes I, X, T, XT, S se traduisent au MLD…', ['manuellement (triggers, CHECK, règles applicatives)', 'automatiquement en clés étrangères', 'par une nouvelle table', 'elles disparaissent'], 0, 'Elles ne se traduisent pas automatiquement.'),
+Q('mld', 'Traduction de EstAmiAvec (réflexive symétrique n,n sur Utilisateur) ?', ['EstAmiAvec(#pseudo1, #pseudo2)', 'Utilisateur(#pseudoAmi)', 'Rien', 'EstAmiAvec(idAmi, pseudo)'], 0, 'Deux FK vers la même table.'),
+Q('methode', 'Première étape pour construire un MCD à partir d\'un texte ?', ['Lire puis surligner noms, verbes et quantités', 'Écrire le SQL', 'Lister les tables', 'Choisir les types'], 0, 'Noms → entités/attributs, verbes → associations, quantités → cardinalités.'),
+Q('methode', 'Test pour savoir si un nom est une entité ?', ['Peut-il exister seul et a-t-il plusieurs occurrences ?', 'Est-il au pluriel ?', 'Est-il souligné ?', 'Contient-il un nombre ?'], 0, 'Sinon c\'est un attribut (valeur simple).'),
+Q('methode', 'Quels mots de l\'énoncé donnent les cardinalités ?', ['« plusieurs », « au moins un », « un seul », « chaque »', 'les noms propres', 'les adjectifs', 'les verbes'], 0, 'Les mots de quantité.'),
+Q('methode', 'Lequel N\'EST PAS une erreur à repérer dans un MCD à compléter ?', ['Une association porteuse d\'attribut', 'Un attribut calculé', 'Une entité sans identifiant', 'Un attribut en doublon'], 0, 'Une association peut porter des attributs.'),
+Q('methode', 'Dernière étape de la procédure MCD → MLD ?', ['Vérifier la notation : PK soulignée, FK avec #, attributs d\'association présents', 'Créer les index', 'Supprimer les entités fictives', 'Écrire les INSERT'], 0, 'Après avoir noté les contraintes non traduites.'),
+Q('usecases', 'Moyen mnémotechnique pour «extend» :', ['« je suis un bonus, je pointe vers celui que je complète »', '« j\'ai besoin de lui, je pointe vers lui »', '« je pointe vers l\'acteur »', '« je suis toujours exécuté »'], 0, 'include = « j\'ai besoin de lui, je pointe vers lui ».')
+]);
+U.flash.push(...[
+F('mcd', 'Lire une cardinalité min / max', 'Min : 0 facultatif, 1 obligatoire. Max : 1 au plus une fois, n plusieurs. Nombre précis possible (2,2).'),
+F('mcd', 'Redondance indirecte (exemple du cours)', 'adresseAppartement à supprimer : on la retrouve via Immeuble.adresseImmeuble.'),
+F('mcd-avance', 'Inclusion « permis de conduire »', 'Conduit + Nécessite ⊂ Possède ; pivots : Personne et Permis.'),
+F('mcd-avance', 'Contraintes ensemblistes et Venn', '(rien) : recouvrement et hors-ensemble possibles · T : rien hors des ensembles · X : intersection vide · XT : exactement un.'),
+F('usecases', 'Mnémo include / extend', 'include : « j\'ai besoin de lui, je pointe vers lui ». extend : « je suis un bonus, je pointe vers celui que je complète ».'),
+F('methode', 'Les 7 étapes du MCD à partir d\'un texte', 'Surligner · lister les entités · identifiants · attributs · associations + cardinalités · cas spéciaux · vérifier.'),
+F('methode', 'Erreurs à repérer dans un MCD', 'Attribut calculé, composé, en doublon ; entité sans identifiant ; redondance via une association.'),
+F('methode', 'Procédure MCD → MLD', 'Entités → tables · parcourir chaque association (max 1, n,n, ternaire, R, réflexive, Date, CIF, héritage) · noter les contraintes non traduites · vérifier la notation.')
+]);
 })();

@@ -45,6 +45,12 @@ S.partition = { E: { Produit: { p: [0, 0.5], a: ['_idProduit', 'nomProduit'] }, 
   C: [{ t: 'XT', p: [1, 0.5], l: ['Fabriquer', 'Acheter'] }] };
 S.heritage = { E: { Personnel: { p: [1, 0], a: ['_idPersonnel', 'nom', 'prenom', 'adresse'] }, Infirmier: { p: [0, 1.3], a: ['statut'] }, Docteur: { p: [2, 1.3], a: ['specialite'] } },
   H: [{ t: 'X', p: [1, 0.8], mere: 'Personnel', filles: ['Infirmier', 'Docteur'] }] };
+S.naturaliste = { E: { Utilisateur: { p: [0, 0], a: ['_pseudo', 'mail', 'motDePasse', 'dateNaissance'] }, Espece: { p: [1, 1.3], a: ['_idEspece', 'nomEspece', 'familleEspece', 'rarete'] },
+  Zone: { p: [2, 0], a: ['_idZone', 'typeZone', 'gpsLat', 'gpsLong'] }, Reserve: { p: [3.6, 0], a: ['_idReserve', 'nomReserve', 'surface', 'responsable'] } },
+  A: [{ n: 'Observation', p: [1, 0], a: ['dateHeure'], l: [['Utilisateur', '0,n'], ['Espece', '0,n'], ['Zone', '0,n']] }, { n: 'Appartient', p: [2.8, 0.9], l: [['Zone', '1,1(R)'], ['Reserve', '1,n']] }] };
+S.permis = { E: { Personne: { p: [0, 0.6], a: ['_idPersonne', 'nom'] }, Vehicule: { p: [2, 0], a: ['_immatriculation', 'categorie'] }, Permis: { p: [2, 1.4], a: ['_codePermis', 'libelle'] } },
+  A: [{ n: 'Conduit', p: [1, 0], l: [['Personne', '0,n'], ['Vehicule', '0,n']] }, { n: 'Necessite', p: [2.9, 0.7], l: [['Vehicule', '1,1'], ['Permis', '0,n']] }, { n: 'Possede', p: [1, 1.4], a: ['dateObtention'], l: [['Personne', '0,n'], ['Permis', '0,n']] }],
+  C: [{ t: 'I', p: [1.2, 0.7], l: ['Conduit', 'Possede', 'Necessite'] }] };
 S.ucMcd = { E: { Serveur: { p: [0, 0], a: ['_idServeur', 'nom'] }, Commande: { p: [2, 0], a: ['_idCommande', 'dateCommande', 'service'] }, Plat: { p: [4, 0], a: ['_idPlat', 'nomPlat', 'prix'] } },
   A: [{ n: 'Prend', p: [1, 0], l: [['Serveur', '0,n'], ['Commande', '1,1']] }, { n: 'PorteSur', p: [3, 0], a: ['quantite'], l: [['Commande', '1,n'], ['Plat', '0,n']] }] };
 
@@ -137,7 +143,7 @@ ${svgFlow(['Besoins', 'Cas d\'utilisation', 'Données', 'MCD', 'MLD', 'MPD'])}
 <h3>Nommer un cas</h3>
 <div class="two"><div class="box ok"><b>✔ Bon</b><p>Verbe à l'<b>infinitif + complément</b>, résultat observable : « Réserver un appartement », « Prendre une commande ».</p></div>
 <div class="box ko"><b>✘ Mauvais</b><p>« Gestion des réservations », « Gérer », « Administrer » : un <b>module</b>, pas un service.</p></div></div>
-<h3>La frontière</h3><p>Le rectangle dit ce que le système prend en charge ; les acteurs sont <b>dehors</b> (on ne les développe pas). <b>Déplacer la frontière change le projet</b>, pas seulement le dessin.</p>
+<h3>La frontière</h3><p>Le rectangle dit ce que le système prend en charge ; les acteurs sont <b>dehors</b> (on ne les développe pas). Ex. : <i>Portail de réservation</i> — dedans : Réserver un séjour, Payer l'acompte ; dehors : Client (principal) et Banque (secondaire, «système»). <b>Déplacer la frontière change le projet</b>, pas seulement le dessin.</p>
 
 <h2>Les relations</h2>
 <table><tr><th>Question</th><th>«include»</th><th>«extend»</th></tr>
@@ -145,6 +151,7 @@ ${svgFlow(['Besoins', 'Cas d\'utilisation', 'Données', 'MCD', 'MLD', 'MPD'])}
 <tr><td>Sens de la flèche (pointillée)</td><td>du cas de base <b>vers l'inclus</b></td><td>du cas optionnel <b>vers le cas de base</b></td></tr>
 <tr><td>Usage</td><td>factoriser un comportement commun à plusieurs cas</td><td>ajouter un comportement optionnel ; le cas de base reste complet sans lui</td></tr>
 <tr><td>Exemple</td><td>« Prendre une commande » ⟶ «include» « Identifier la table »</td><td>« Appliquer une remise » ⟶ «extend» « Encaisser une table » (condition : client fidèle)</td></tr></table>
+<div class="box"><b>Moyen mnémotechnique</b><p><b>include</b> = « j'ai besoin de lui, je pointe vers lui ». <b>extend</b> = « je suis un bonus, je pointe vers celui que je complète ».</p></div>
 <p><b>Généralisation</b> : un acteur (ou un cas) en spécialise un autre et <b>hérite de ses cas</b>. Trait plein, <b>pointe triangulaire creuse vers le plus général</b>. Ex. : Serveur et Gérant héritent d'Employé. C'est l'héritage du MCD appliqué aux rôles.</p>
 
 <h2>Décrire un cas : la fiche</h2>
@@ -185,6 +192,11 @@ C.push({ id: 'mcd', icone: '🧱', titre: 'MCD Merise : les bases', resume: 'Ent
 <div class="card"><h3>Contrainte</h3><p>Précise une association ou la cohérence entre plusieurs : « pour procréer, deux animaux doivent être de la même espèce ».</p></div></div>
 <div data-mcd="animalEspece"></div>
 
+<h2>Les éléments graphiques</h2>
+<ul><li><b>Entité</b> : rectangle avec son nom en haut, ses attributs, l'identifiant <b>souligné</b>.</li><li><b>Association</b> : ovale (« bulle ») avec un <b>verbe</b> ; elle peut porter des attributs.</li><li><b>Cardinalités</b> : sur chaque patte, au format <b>min,max</b>.</li></ul>
+<p>Exemple du cours (observations naturalistes) : une ternaire <i>Observation</i> porte la date-heure, et une zone n'existe qu'à l'intérieur de sa réserve.</p><div data-mcd="naturaliste"></div>
+<p>Lecture : « une Zone appartient à <b>une et une seule</b> Réserve » → 1,1 ; « une Réserve contient <b>au moins une</b> Zone » → 1,n.</p>
+
 <h2>L'identifiant</h2>
 <p>Chaque entité doit être identifiée <b>de manière unique</b> : soit par un de ses attributs (s'il est vraiment unique pour chaque occurrence), soit par un attribut créé pour l'occasion, souvent nommé <code>idNomEntite</code>. Il est <b>souligné</b> dans le schéma.</p>
 
@@ -196,20 +208,21 @@ C.push({ id: 'mcd', icone: '🧱', titre: 'MCD Merise : les bases', resume: 'Ent
 <tr><td><b>1,1</b></td><td>exactement une fois, obligatoire</td><td>une commande est passée par 1 et 1 seul client</td></tr>
 <tr><td><b>0,n</b></td><td>de zéro à plusieurs</td><td>un client a passé 0 à n commandes</td></tr>
 <tr><td><b>1,n</b></td><td>au moins une fois</td><td>une commande contient au moins 1 produit</td></tr></table>
+<p><b>Minimum</b> : 0 = participation facultative, 1 = obligatoire. <b>Maximum</b> : 1 = au plus une fois, n = plusieurs fois. On peut aussi mettre un nombre précis (ex. <b>2,2</b> : un animal a exactement 2 parents).</p>
 <div data-mcd="clientCommande"></div>
-<div class="box warn"><b>Piège classique</b><p>On lit les cardinalités « à l'envers » par rapport à UML. Ici « 0,n » côté Client = un client participe 0 à n fois à <i>Passe</i>, donc a 0 à n commandes.</p></div>
+<div class="box warn"><b>Piège classique</b><p>On lit les cardinalités « à l'envers » par rapport à UML. Ici « 0,n » côté Client = un client participe 0 à n fois à <i>Passe</i>, donc a 0 à n commandes. Pour te vérifier, <b>lis toujours dans les deux sens</b> : « un client passe 0 à n commandes » / « une commande est passée par 1 et 1 seul client ».</p></div>
 <p>Une association peut porter des <b>attributs</b> (ex. <i>score</i>, <i>quantité</i>) quand l'information dépend du <b>couple</b> d'entités.</p><div data-mcd="joueurPartie"></div>
 
 <h2>Associations binaires, ternaires, n-aires</h2>
 <p>Binaire = 2 entités. <b>Ternaire</b> = 3 entités, au-delà <b>n-aire</b> (à éviter). À partir de trois entités, <b>toutes les cardinalités sont à 0,n</b> : on les contraint autrement (ex. avec une <b>CIF</b>).</p><div data-mcd="ternaire"></div>
-<h3>Double association</h3><p>On peut créer <b>plusieurs associations</b> entre deux mêmes entités pour exprimer des <b>rôles différents</b>.</p><div data-mcd="double"></div>
+<h3>Double association</h3><p>On peut créer <b>plusieurs associations</b> entre deux mêmes entités pour exprimer des <b>rôles différents</b>.</p><div data-mcd="double"></div><p>Autre exemple du cours : Joueur — <i>EstMJPour</i> — Partie (une partie a un seul maître du jeu : 1,1 côté Partie) et Joueur — <i>Participe</i> — Partie (au moins un participant : 1,n). Voir le schéma de l'inclusion dans le chapitre suivant.</p>
 
 <h2>Règles de Merise</h2>
 <ul><li><b>Entité</b> et <b>Association</b> en <b>UpperCamelCase</b>, <b>attribut</b> en <b>lowerCamelCase</b>.</li>
 <li>Chaque entité possède un <b>identifiant</b>.</li><li><b>Pas deux fois le même nom d'attribut</b> dans le schéma.</li><li>Une même propriété n'est modélisée <b>qu'une seule fois</b>.</li></ul>
 <div class="two"><div class="card"><h3>Atomicité</h3><p>Un attribut ne doit pas être composé de deux autres : <code>NomPrenom</code> → <code>nom</code> + <code>prenom</code> ; <code>adresse</code> → <code>numeroVoie</code>, <code>libelleVoie</code>, <code>codePostal</code>, <code>ville</code>…</p></div>
-<div class="card"><h3>Pas d'attribut calculé</h3><p>On n'ajoute pas ce qui se calcule (âge ← date de naissance, montant total ← lignes × prix). Principe : <b>non-redondance, intégrité</b>.</p></div>
-<div class="card"><h3>Pas de redondance indirecte</h3><p>On n'ajoute pas un attribut retrouvable via une autre association (ex. le <code>nomClient</code> dans Commande alors que Commande est reliée à Client).</p></div></div>
+<div class="card"><h3>Pas d'attribut calculé</h3><p>On n'ajoute pas ce qui se calcule (âge ← date de naissance). Ex. du cours : <code>totalLigne</code> (= qtyLigne × tarifUnitaire) et <code>totalFacture</code> (= somme des lignes) sont à <b>supprimer</b>. Principe : <b>non-redondance, intégrité</b>.</p></div>
+<div class="card"><h3>Pas de redondance indirecte</h3><p>On n'ajoute pas un attribut retrouvable via une autre association Ex. du cours : <code>adresseAppartement</code> est à supprimer si Appartement est lié à Immeuble qui porte <code>adresseImmeuble</code>.</p></div></div>
 `});
 
 /* ================= 4. MCD avancé ================= */
@@ -236,20 +249,23 @@ C.push({ id: 'mcd-avance', icone: '🧩', titre: 'MCD : compléments & contraint
 <p>Au MLD : <span class="mld">GeniteurDe(<u>#idParent, #idEnfant</u>)</span> — deux clés étrangères vers la même table, renommées selon le rôle.</p>
 
 <h2>Contraintes entre associations</h2>
+<p>Elles se dessinent sur le MCD (cercle ou triangle relié en <b>pointillés</b> aux associations et aux entités pivots) et <b>ne se traduisent pas automatiquement</b> au MLD : on les ajoute à la main (triggers, CHECK, règles applicatives).</p>
 <h3>Inclusion (I)</h3>
 <p>Les occurrences d'une association sont <b>incluses</b> dans celles d'une autre. Flèche vers l'association « englobante ». Ex. : pour être maître du jeu d'une partie, il faut y participer.</p><div data-mcd="inclusion"></div>
 <p><b>Pivot</b> : l'entité (ou les entités) commune(s) aux deux associations, reliée(s) par des traits pointillés à la contrainte. <i>On met toujours les pivots autour de l'inclusion.</i></p>
+<p>Autres exemples du cours :</p><ul><li><b>Responsable ⊂ Auteur</b> (Enseignant, Cours, Publication) : la contrainte lie les couples.</li><li><b>Inscrit ⊂ Demandeur</b> (Personne, Stage) : on n'est inscrit à un stage que si on l'a demandé.</li>
+<li><b>Permis de conduire</b> : <i>Conduit</i>(Personne, Véhicule) combiné à <i>Nécessite</i>(Véhicule, Permis) ⊂ <i>Possède</i>(Personne, Permis) : on ne conduit un véhicule que si on a le permis requis. Pivots : <b>Personne</b> et <b>Permis</b>.</li></ul><div data-mcd="permis"></div>
 <h3>Simultanéité (S)</h3><p>Si une occurrence participe à l'une des associations, elle participe <b>forcément</b> à l'autre, et réciproquement (ex. un salarié qui <i>suit</i> une formation <i>est dans</i> un service).</p>
 <h3>Contraintes ensemblistes</h3>
 <table><tr><th>Symbole</th><th>Nom</th><th>Signification</th></tr>
-<tr><td><b>(vide)</b></td><td>aucune</td><td>non exclusif, sans couverture : 0, 1 ou les 2</td></tr>
+<tr><td><b>(vide)</b></td><td>non couverture, non exclusion</td><td>les ensembles peuvent se recouvrir, et un élément peut n'être dans aucun</td></tr>
 <tr><td><b>X</b></td><td>Exclusion</td><td>une occurrence participe à <b>au plus une</b> des associations</td></tr>
 <tr><td><b>T</b></td><td>Totalité (couverture)</td><td>une occurrence participe à <b>au moins une</b> des associations</td></tr>
 <tr><td><b>XT</b> (ou P)</td><td>Partition</td><td>une occurrence participe à <b>exactement une</b> des associations</td></tr></table>
-<p>Ex. : un produit est soit fabriqué en atelier, soit acheté à un sous-traitant, jamais les deux et toujours l'un des deux → <b>XT</b>.</p><div data-mcd="partition"></div>
+<p>Pense à un <b>diagramme de Venn</b> : X = intersection vide, T = pas d'élément hors des deux ensembles. Ex. <b>X</b> : on ne peut pas être <i>formateur</i> et <i>stagiaire</i> du même stage. Ex. <b>XT</b> : un produit est soit fabriqué en atelier, soit acheté à un sous-traitant, jamais les deux et toujours l'un des deux → <b>XT</b>.</p><div data-mcd="partition"></div>
 
 <h2>Héritage (spécialisation)</h2>
-<p>Une entité <b>mère</b> porte les attributs communs ; les entités <b>filles</b> portent leurs attributs spécifiques et héritent de l'identifiant. Le triangle peut porter une contrainte : <b>X</b> (on est l'un ou l'autre, pas les deux), <b>T</b> (on est forcément au moins l'un), <b>XT</b> (exactement un).</p>
+<p>Triangle avec flèche vers l'entité <b>générale</b>. Une entité <b>mère</b> porte les attributs communs ; les entités <b>filles</b> portent leurs attributs spécifiques et héritent de l'identifiant. Le triangle peut porter une contrainte : <b>X</b> (on est l'un ou l'autre, pas les deux), <b>T</b> (on est forcément au moins l'un), <b>XT</b> (exactement un).</p>
 <div data-mcd="heritage"></div>
 <div class="mld">Personnel(<u>idPersonnel</u>, nom, prenom, adresse)<br>Infirmier(<u>#idPersonnel</u>, statut)<br>Docteur(<u>#idPersonnel</u>, specialite)</div>
 `});
@@ -285,8 +301,38 @@ C.push({ id: 'mld', icone: '🔁', titre: 'Passage MCD → MLD', resume: 'Les 3 
 <tr><td><b>Héritage</b></td><td>tables filles avec PK = FK vers la mère</td><td>Docteur(<u>#idPersonnel</u>, specialite)</td></tr></table>
 <div class="box ko"><b>Ce que le MLD ne traduit pas tout seul</b><p>Inclusions, exclusions, partitions, « jamais plus de 3 », cohabitations… deviennent des <b>contraintes CHECK, triggers</b> ou contrôles à ajouter au MPD (cf. correction SigeanSud : « triggers à programmer : les deux inclusions, la partition, la contrainte des 3 soignants »).</p></div>
 
+<div class="box warn"><b>CIF : attention à la convention</b><p>Sur le support, la PK affichée pour Interaction semble inclure les trois clés ; la théorie de la CIF fait sortir la clé déterminée de la PK. <b>Suis la convention des corrigés de ton enseignant.</b></p></div>
+<p>Autres traductions du cours : <span class="mld">EstAmiAvec(<u>#pseudo1, #pseudo2</u>)</span> (réflexive symétrique) ; pour une ternaire, si on veut l'historique de plusieurs observations identiques à des dates différentes, <b>la date doit entrer dans la clé</b> (entité fictive).</p>
+<h2>Tableau récapitulatif</h2>
+<table><tr><th>Situation dans le MCD</th><th>Résultat dans le MLD</th></tr>
+<tr><td>Entité</td><td>une table, PK = identifiant</td></tr><tr><td>Association avec un côté max 1</td><td>FK dans la table du côté max 1 (pas de nouvelle table)</td></tr>
+<tr><td>Association n,n</td><td>nouvelle table, PK = les 2 FK (+ attributs)</td></tr><tr><td>1,1 avec (R)</td><td>FK dans la PK de l'entité faible</td></tr>
+<tr><td>Réflexive n,n</td><td>table, 2 FK vers la même table, nommées par les rôles</td></tr><tr><td>Ternaire</td><td>table, PK = 3 FK (+ attributs)</td></tr>
+<tr><td>Entité fictive (Date)</td><td>pas de table ; la date entre dans la PK de l'association</td></tr><tr><td>CIF</td><td>FK déterminée hors de la PK</td></tr><tr><td>Héritage</td><td>table enfant : PK = FK vers le parent</td></tr></table>
+
 <h2>Méthode express (examen)</h2>
 <ol><li>Une table par entité (sauf entités fictives).</li><li>Pour chaque association : repérer les max des pattes.<ul><li>un max à 1 → FK côté 1 (règle 2)</li><li>tous les max à n → nouvelle table (règle 3)</li></ul></li><li>Identifiants relatifs → PK composée.</li><li>CIF → sortir la cible de la PK.</li><li>Lister les contraintes non traduites (à gérer par trigger / CHECK).</li></ol>
+`});
+
+/* ================= Méthode pour l'écrit ================= */
+C.push({ id: 'methode', icone: '📝', titre: 'Méthode pour le devoir écrit', resume: 'Construire un MCD à partir d\'un texte en 7 étapes, compléter un MCD à trous, passer au MLD sans rien oublier.', html: `
+<h2>Construire un MCD à partir d'un texte (7 étapes)</h2>
+<ol><li><b>Lire</b> le texte une fois, puis le relire en surlignant : les <b>noms</b> (entités ou attributs candidats), les <b>verbes</b> (associations candidates), les <b>quantités</b> (« plusieurs », « au moins un », « un seul », « chaque ») qui donnent les cardinalités.</li>
+<li><b>Lister les entités</b>. Test : « peut-il exister seul et a-t-il plusieurs occurrences ? ». Un nom qui n'a qu'une valeur simple (nom, date, prix) est un <b>attribut</b>.</li>
+<li>Donner un <b>identifiant</b> à chaque entité (<code>idXxx</code>, ou un identifiant naturel comme <code>pseudo</code> si le texte dit qu'il est unique).</li>
+<li><b>Placer les attributs</b> sur la bonne entité : atomicité, pas de calculé, pas de redondance indirecte.</li>
+<li>Créer les <b>associations</b> (verbe, UpperCamelCase) et poser les <b>cardinalités</b> en lisant dans les deux sens.</li>
+<li>Chercher les <b>cas spéciaux</b> : date nécessaire (entité fictive), ternaire, réflexive, identifiant relatif (R), héritage, contraintes (I, X, T, XT, S, CIF).</li>
+<li><b>Vérifier</b> : chaque attribut apparaît une seule fois, chaque entité a un identifiant, chaque phrase du texte est représentée, aucune information en double.</li></ol>
+<h2>Compléter un MCD à trous</h2>
+<table><tr><th>Ce qui manque</th><th>Comment faire</th></tr>
+<tr><td>Cardinalités</td><td>lecture dans les deux sens avec l'énoncé</td></tr><tr><td>Identifiants</td><td>chaque entité doit en avoir un, souligné</td></tr>
+<tr><td>Attributs</td><td>relire les « données à gérer » ; placer chaque attribut sur l'entité qu'il décrit</td></tr><tr><td>Associations</td><td>chercher les verbes de l'énoncé pas encore représentés</td></tr></table>
+<div class="box ko"><b>Erreurs à repérer</b><p>Attribut calculé, attribut composé, attribut en doublon, entité sans identifiant, redondance via une association.</p></div>
+<h2>Passer du MCD au MLD (procédure)</h2>
+<ol><li>Chaque entité → une table, PK = identifiant.</li><li>Parcourir <b>chaque association</b> :<ul><li>un côté max 1 → FK dans la table de ce côté (nullable si min 0) ;</li><li>n,n → table d'association (PK = FK + FK, + attributs) ;</li><li>ternaire → table avec les 3 FK ;</li><li>(R) → FK dans la PK ;</li><li>réflexive → 2 FK vers la même table, nommées par les rôles ;</li><li>entité fictive (Date) → colonne date dans la PK ;</li><li>CIF → FK déterminée hors PK ;</li><li>héritage → PK enfant = FK parent.</li></ul></li>
+<li>Noter à la main (commentaire) les contraintes non traduites : inclusion, exclusion, simultanéité, totalité.</li><li>Vérifier la notation : PK <u>soulignée</u>, FK précédée de <b>#</b>, aucun attribut d'association oublié.</li></ol>
+<div class="box ok"><b>Pour t'entraîner</b><p>Applique la méthode en temps limité sur les <a href="#/ue/sibdd/cas">études de cas</a>.</p></div>
 `});
 
 /* ================= 6. MPD / production ================= */
