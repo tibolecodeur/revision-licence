@@ -237,6 +237,93 @@ window.PLAYBACK = (box, res, names) => {
   draw();
 };
 
+
+/* ================= Tableau FIFO pas à pas (format du document du cours) ================= */
+W.fifoTable = el => {
+  const refs = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1], res = OS.pages(refs, 3, 'fifo');
+  let k = refs.length;
+  const draw = () => {
+    let cum = 0;
+    const rows = res.steps.map((s, i) => { if (s.faute) cum++; return { s, i, cum }; });
+    el.innerHTML = `<div class="wdg"><h3>📋 Tableau FIFO complet (20 références, 3 cadres)</h3><p class="sub">Avance référence par référence : les cases bleues sont les pages nouvellement chargées.</p>
+      <div class="row" style="margin-bottom:8px"><button class="btn small ghost" id="f0">⏮</button><button class="btn small ghost" id="fp">◀</button><button class="btn small" id="fn">▶ Étape suivante</button><button class="btn small ghost" id="fa">Tout afficher</button><span class="muted">Étape ${k}/${refs.length}</span></div>
+      <div class="res" style="max-height:none"><table><tr><th>Étape</th><th>Page</th><th>Cadre 0</th><th>Cadre 1</th><th>Cadre 2</th><th>Retirée</th><th>File FIFO (tête → queue)</th><th>Faute</th><th>Cumul</th></tr>
+      ${rows.slice(0, k).map(({ s, i, cum }) => `<tr${i === k - 1 ? ' style="outline:2px solid #e0607e"' : ''}><td>${i + 1}</td><td><b>${s.r}</b></td>${[0, 1, 2].map(c => `<td style="${s.faute && s.frames[c] === s.r ? 'background:#4f7df0;color:#fff;font-weight:700' : ''}">${s.frames[c] ?? '—'}</td>`).join('')}
+        <td>${s.victime ?? '—'}</td><td style="font-family:var(--mono)">${s.file.join(' → ')}</td><td style="font-weight:700;color:${s.faute ? 'var(--ko)' : 'var(--ok)'}">${s.faute ? 'F' : 'OK'}</td><td>${cum}</td></tr>`).join('')}</table></div>
+      ${k < refs.length ? '' : '<p><b>Résultat : 15 fautes, 5 accès sans faute</b> — conforme au cours.</p>'}</div>`;
+    const set = v => { k = Math.max(1, Math.min(refs.length, v)); draw(); };
+    el.querySelector('#f0').onclick = () => set(1); el.querySelector('#fp').onclick = () => set(k - 1);
+    el.querySelector('#fn').onclick = () => set(k + 1); el.querySelector('#fa').onclick = () => set(refs.length);
+  };
+  draw();
+};
+
+/* ================= Simulateur MMU + TLB (organigramme du cours) ================= */
+W.mmu = el => {
+  const C = 4096, NF = 3, NT = 2;
+  const SEQ = [[20600, 'R'], [20700, 'R'], [4100, 'R'], [12300, 'W'], [8200, 'R'], [4200, 'W'], [20600, 'R'], [8300, 'R']];
+  let st, i, path, msg, stats;
+  const rights = p => p === 3 ? 'r-x' : 'rw-';
+  const reset = () => { st = { frames: Array(NF).fill(null), fifo: [], pt: {}, tlb: [] }; for (let p = 0; p < 8; p++) st.pt[p] = { pres: 0, cadre: null, M: 0, R: 0, prot: rights(p) }; i = 0; path = []; msg = 'Clique sur « Accès suivant » (ou saisis ta propre adresse).'; stats = { hit: 0, miss: 0, pf: 0, rep: 0, prot: 0 }; };
+  reset();
+  const access = (L, mode) => {
+    const p = Math.floor(L / C), d = L % C, lines = [];
+    path = ['av'];
+    if (p > 7) { path.push('pt', 'inv'); msg = `Page ${p} hors de l'espace d'adressage : adresse invalide (erreur, pas de chargement).`; draw(); return; }
+    let cadre, e = st.pt[p];
+    const t = st.tlb.find(x => x.p === p);
+    if (t) { path.push('tlb', 'hit'); stats.hit++; cadre = t.cadre; lines.push(`TLB <b>hit</b> : page ${p} → cadre ${cadre} sans passer par la table.`); }
+    else {
+      path.push('tlb', 'miss', 'pt'); stats.miss++; lines.push(`TLB <b>miss</b> : la traduction de la page ${p} n'est pas en cache → table des pages.`);
+      if (!e.pres) {
+        path.push('pf'); stats.pf++;
+        let f = st.frames.indexOf(null);
+        if (f >= 0) { path.push('libre'); lines.push(`Bit de présence = 0 → <b>défaut de page</b>. Un cadre est libre (cadre ${f}) : chargement sans éviction.`); }
+        else {
+          const v = st.fifo.shift(), ve = st.pt[v]; f = ve.cadre; path.push('victime'); stats.rep++;
+          lines.push(`Bit de présence = 0 → <b>défaut de page</b>, RAM pleine. Victime FIFO = page ${v} (tête de file)${ve.M ? ', <b>modifiée (M = 1) → réécrite sur disque</b>' : ', non modifiée → simplement retirée'}. Entrée TLB de la page ${v} invalidée.`);
+          ve.pres = 0; ve.cadre = null; ve.M = 0; st.tlb = st.tlb.filter(x => x.p !== v);
+        }
+        st.frames[f] = p; st.fifo.push(p); e.pres = 1; e.cadre = f; path.push('charge');
+      } else { path.push('present'); lines.push(`Bit de présence = 1 : page ${p} déjà en RAM, cadre ${e.cadre}. Pas de défaut de page !`); }
+      cadre = e.cadre; path.push('majtlb');
+      if (st.tlb.length >= NT) { const out = st.tlb.shift(); lines.push(`TLB pleine : l'entrée de la page ${out.p} est évincée (la page reste en RAM).`); }
+      st.tlb.push({ p, cadre });
+    }
+    path.push('prot');
+    if (mode === 'W' && !e.prot.includes('w')) { path.push('protko'); stats.prot++; lines.push(`Écriture demandée, mais la page ${p} est en <code>${e.prot}</code> → <b>défaut de protection</b> (exception, l'accès est refusé).`); }
+    else { e.R = 1; if (mode === 'W') e.M = 1; path.push('ap'); lines.push(`Droits <code>${e.prot}</code> OK. <b>Adresse physique = ${cadre} × ${C} + ${d} = ${cadre * C + d}</b> (déplacement ${d} conservé).`); }
+    msg = `<b>${mode === 'W' ? 'Écriture' : 'Lecture'} à l'adresse ${L}</b> → p = ${p}, d = ${d}<br>` + lines.join('<br>');
+    draw();
+  };
+  const N = { av: [300, 30, 'Adresse virtuelle (p, d)'], tlb: [300, 95, 'Page dans la TLB ?'], hit: [520, 95, 'TLB hit'], miss: [300, 160, 'TLB miss'], pt: [300, 225, 'Table des pages : présente ?'],
+    present: [520, 225, 'Oui : cadre connu'], pf: [100, 225, 'Non : DÉFAUT DE PAGE'], libre: [100, 290, 'Cadre libre → charger'], victime: [100, 355, 'RAM pleine → victime FIFO'], charge: [100, 420, 'Charger, MAJ table, invalider TLB'],
+    majtlb: [520, 300, 'Mettre à jour la TLB'], prot: [520, 365, 'Droits R/W/X conformes ?'], ap: [520, 430, 'Adresse physique = cadre·c + d'], protko: [740, 365, 'Défaut de protection'], inv: [740, 160, 'Adresse invalide'] };
+  const E = [['av', 'tlb'], ['tlb', 'hit'], ['tlb', 'miss'], ['miss', 'pt'], ['pt', 'present'], ['pt', 'pf'], ['pf', 'libre'], ['pf', 'victime'], ['libre', 'charge'], ['victime', 'charge'], ['charge', 'majtlb'], ['present', 'majtlb'], ['majtlb', 'prot'], ['hit', 'prot'], ['prot', 'ap'], ['prot', 'protko'], ['pt', 'inv']];
+  const draw = () => {
+    const on = new Set(path), last = path.at(-1);
+    const svg = `<div class="mcd-box"><svg viewBox="0 0 860 460" width="860"><defs><marker id="mm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+      ${E.map(([a, b]) => { const [x1, y1] = N[a], [x2, y2] = N[b], lit = on.has(a) && on.has(b);
+        const dx = x2 - x1, dy = y2 - y1, ex = x2 - Math.sign(dx) * (dy ? 0 : 92), ey = y2 - Math.sign(dy) * 18, sx = x1 + Math.sign(dx) * (dy ? 0 : 92), sy = y1 + Math.sign(dy) * 18;
+        return `<line x1="${sx}" y1="${sy}" x2="${dx && dy ? x2 : ex}" y2="${dx && dy ? y2 - Math.sign(dy) * 18 : ey}" style="stroke:${lit ? '#e0607e' : 'var(--line)'};stroke-width:${lit ? 3 : 1.5}" marker-end="url(#mm)" color="${lit ? '#e0607e' : 'var(--muted)'}"/>`; }).join('')}
+      ${Object.entries(N).map(([k, [x, y, t]]) => { const lit = on.has(k), bad = ['pf', 'protko', 'inv', 'victime'].includes(k);
+        return `<rect x="${x - 92}" y="${y - 17}" width="184" height="34" rx="9" style="fill:${lit ? (bad ? '#e0607e' : '#4f7df0') : 'var(--surface-2)'};stroke:${k === last ? 'var(--ink)' : 'var(--line)'};stroke-width:${k === last ? 2.5 : 1}"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11.5" font-weight="700" style="fill:${lit ? '#fff' : 'var(--muted)'}">${t}</text>`; }).join('')}</svg></div>`;
+    el.innerHTML = `<div class="wdg"><h3>🧭 Simulateur MMU + TLB</h3><p class="sub">Pages de 4 096 o, 8 pages virtuelles, <b>3 cadres</b> en RAM (remplacement FIFO), TLB de <b>2 entrées</b>. La page 3 est en <code>r-x</code> (lecture seule). Le chemin suivi dans l'organigramme s'allume.</p>
+      <div class="row" style="margin-bottom:8px"><button class="btn" id="nx" ${i >= SEQ.length ? 'disabled' : ''}>Accès suivant ${i < SEQ.length ? `(${SEQ[i][1] === 'W' ? 'écriture' : 'lecture'} ${SEQ[i][0]})` : ''}</button>
+      <input id="ad" type="number" min="0" placeholder="adresse" class="icon-btn" style="width:110px"><select id="md" class="icon-btn"><option value="R">lecture</option><option value="W">écriture</option></select><button class="btn small ghost" id="go">Accéder</button><button class="btn small ghost" id="rz">Réinitialiser</button></div>
+      <div class="box" style="margin:8px 0">${msg}</div>${svg}
+      <div class="tbls">
+        <div class="tblc"><div class="h">⚡ TLB (${NT} entrées)</div>${st.tlb.length ? st.tlb.map(x => `<div class="c">page ${x.p} → cadre ${x.cadre}</div>`).join('') : '<div class="c muted">vide</div>'}</div>
+        <div class="tblc"><div class="h">📄 Table des pages</div><div class="c" style="font-weight:700">p | prés. | cadre | M | droits</div>${Object.entries(st.pt).map(([p, e]) => `<div class="c" style="${e.pres ? 'background:var(--accent-soft)' : ''}">${p} | ${e.pres} | ${e.cadre ?? '—'} | ${e.M} | ${e.prot}</div>`).join('')}</div>
+        <div class="tblc"><div class="h">🧠 RAM (cadres)</div>${st.frames.map((f, k) => `<div class="c">cadre ${k} : ${f === null ? '<i>libre</i>' : 'page ' + f}</div>`).join('')}<div class="c">file FIFO : ${st.fifo.join(' → ') || '—'}</div></div>
+        <div class="tblc"><div class="h">📊 Compteurs</div><div class="c">TLB hits : ${stats.hit}</div><div class="c">TLB miss : ${stats.miss}</div><div class="c">défauts de page : ${stats.pf}</div><div class="c">remplacements : ${stats.rep}</div><div class="c">défauts de protection : ${stats.prot}</div></div></div></div>`;
+    el.querySelector('#nx').onclick = () => { const [L, m] = SEQ[i++]; access(L, m); };
+    el.querySelector('#go').onclick = () => { const v = el.querySelector('#ad').value; if (v !== '') access(+v, el.querySelector('#md').value); };
+    el.querySelector('#rz').onclick = () => { reset(); draw(); };
+  };
+  draw();
+};
+
 /* page dédiée du convertisseur */
 ROUTE(/^ue\/(\w+)\/mld$/, ue => { window.__shell(ue, 'lab-mld', `<h1>🔁 Convertisseur MCD → MLD</h1><p class="muted">Choisis n'importe quel MCD du site (exemples du cours et études de cas) : le MLD est déduit avec les règles du cours, et tu vois quelle règle produit quoi.</p><div data-widget="mcd2mld"></div>`, [['Convertisseur MCD → MLD']]); });
 })();

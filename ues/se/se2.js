@@ -249,6 +249,7 @@ C.push({ id: 'memoire', seq: 'Séquence 4 · Mémoire centrale', icone: '🧠', 
 <p>Ensemble des adresses auxquelles il a accès : au moins le <b>code</b>, les <b>données</b>, la <b>pile</b> (variables locales) — et le <b>tas</b> (allocation dynamique). C'est l'espace d'adresses <b>logiques</b> ou <b>virtuelles</b>, indépendant de la mémoire physique.</p>
 <p>Le source contient des adresses <b>symboliques</b>, relatives au processus, qu'il faut traduire : c'est le rôle de la <b>MMU</b> (Memory Management Unit, unité de gestion mémoire).</p>
 <h2>Liaison d'adresses : quand traduire ?</h2>
+<p>La translation logique → physique peut se faire <b>pendant la compilation</b>, <b>pendant le chargement</b>, <b>pendant l'exécution</b>, ou <b>dynamiquement</b> avec un matériel spécial. Deux problèmes à garder en tête : la <b>protection</b> et la <b>performance</b>.</p>
 <table><tr><th>Moment</th><th>Principe</th><th>Conséquence</th></tr>
 <tr><td><b>Compilation</b></td><td>on sait où résidera le processus → <b>code absolu</b></td><td>si l'adresse de début change, il faut <b>recompiler</b> (ex. .COM de MS-DOS)</td></tr>
 <tr><td><b>Chargement</b></td><td>le compilateur produit du <b>code translatable</b> ; le chargeur fait la liaison</td><td>si l'adresse change, il suffit de <b>recharger</b></td></tr>
@@ -268,6 +269,9 @@ C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄
 <h2>Traduire une adresse</h2>
 <p>Pour une adresse logique <b>L</b> et une taille de page <b>c</b> :</p>
 <div class="mld">p = L div c   (numéro de page, quotient)<br>d = L mod c   (déplacement, reste)<br>L = p·c + d<br>si la page p est dans le cadre y : <b>adresse physique = y·c + d</b></div>
+<h3>Modèle de pagination (format de l'adresse)</h3>
+<div class="mld">adresse logique = [ p : numéro de page — bits de poids fort ][ d : déplacement — n bits de poids faible ]<br>taille de page = 2ⁿ → <b>n bits</b> pour d ; le reste des bits de l'adresse donne p (indice dans la table des pages)</div>
+<p>Le matériel découpe chaque adresse générée par l'UC en <b>(p, d)</b> : p sert d'<b>index</b> dans la table des pages, qui donne l'adresse de base du cadre ; on y combine d pour obtenir l'adresse physique envoyée à la mémoire.</p>
 <p>Avec une taille de page en puissance de 2 (2ⁿ), la traduction est immédiate : les <b>n bits de poids faible</b> donnent d, les bits de poids fort donnent p. La taille est fixée par le matériel (de 512 o à 16 Mo).</p>
 <div class="box"><b>Exemple 1 (pages de 4 octets, table : 0→5, 1→6, 2→1, 3→2)</b><p>L = 0 → p 0, d 0 → 5×4+0 = <b>20</b>. L = 3 → <b>23</b>. L = 4 → p 1, d 0 → 6×4 = <b>24</b>. L = 13 → p 3, d 1 → 2×4+1 = <b>9</b>.</p></div>
 <div class="box"><b>Exemple 2 (pages de 4 Ko)</b><p>Adresse virtuelle 12292 = 3×4096 + 4 → page 3, déplacement 4. Page 3 → cadre 2 : 2×4096 + 4 = <b>8196</b>. Une adresse entre 8192 et 12287 (page 2, non mappée) provoque un <b>défaut de page</b>.</p></div>
@@ -279,8 +283,14 @@ C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄
 <div class="box warn"><b>Exemple</b><p>Pages de 2048 o, processus de 72 766 o = 35 pages + 1086 o → <b>36 cadres</b>, fragmentation interne = 2048 − 1086 = <b>962 octets</b>.</p></div>
 <h2>Partage et protection</h2>
 <p>Un éditeur de 30 Ko de code + 5 Ko de données pour 40 utilisateurs : sans partage 40 × 35 = <b>1400 Ko</b> ; en partageant le code : 30 + 40 × 5 = <b>230 Ko</b>. Partager une page = mettre le même numéro de cadre dans la table de plusieurs processus.</p>
+<p>Exemple du cours : le cadre <b>3</b> apparaît dans les tables des processus 1, 2 et 3 → page partagée par les trois ; le cadre <b>1</b> est partagé par les processus 1 et 3.</p>
 <p>Seul le code/données <b>non modifiables</b> (réentrants) se partagent, en lecture seule. Chaque entrée de table porte des <b>bits de protection</b> (r, w, x) ; une écriture interdite est détectée par le matériel → interruption.</p>
+<div class="box"><b>Exemple partage + protection (pages de 4 Ko)</b><p>P1 (16 Ko = 4 pages) et P2 (7 Ko = 2 pages) partagent leur page 1 dans le cadre 2, en <b>lecture seule</b>.</p>
+<div class="two"><table><tr><th colspan="3">Table des pages de P1</th></tr><tr><td>Page 1</td><td><code>r--</code></td><td>cadre 2</td></tr><tr><td>Page 2</td><td><code>rw-</code></td><td>cadre 6</td></tr><tr><td>Page 3</td><td><code>r-x</code></td><td>cadre 3</td></tr><tr><td>Page 4</td><td><code>r-x</code></td><td>cadre 7</td></tr></table>
+<table><tr><th colspan="3">Table des pages de P2</th></tr><tr><td>Page 1</td><td><code>r--</code></td><td>cadre 2</td></tr><tr><td>Page 2</td><td><code>rw-</code></td><td>cadre 8</td></tr></table></div>
+<p>La <b>table des cadres</b> (vue du SE) dit, pour chaque cadre, quelle page de quel processus il contient : cadre 2 → page 1 de P1 et P2, cadre 3 → page 3 de P1, cadre 6 → page 2 de P1, cadre 7 → page 4 de P1, cadre 8 → page 2 de P2, cadres 1, 4, 5 libres. Une écriture de P2 dans sa page 1 est refusée par le matériel (<code>r--</code>).</p></div>
 <h2>Entrée de la table des pages</h2>
+<div class="mld">[ Présence | Référencé | Modifié | Protection | N° de cadre ]</div>
 <table><tr><th>Bit</th><th>Rôle</th></tr>
 <tr><td><b>Présence</b> (valide)</td><td>1 : page en mémoire ; 0 : absente → défaut de page</td></tr>
 <tr><td><b>Protection</b></td><td>accès autorisés : lecture / écriture / exécution</td></tr>
@@ -292,17 +302,72 @@ C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄
 <h3>Principe de localité</h3>
 <p>Les références se regroupent : <b>dans le temps</b> (une adresse utilisée le sera bientôt : boucles, sous-programmes) et <b>dans l'espace</b> (adresses voisines : parcours de tableau). Conséquence : toutes les pages n'ont pas besoin d'être en mémoire (bit de validité) → moins de mémoire par processus, plus de processus, et des processus plus grands que la mémoire.</p>
 <h2>Remplacement de pages</h2>
+<p>Quand la RAM est pleine et qu'on a besoin d'une page absente :</p>
+<ol><li>Trouver l'emplacement de la page souhaitée sur le disque.</li><li>Trouver un cadre libre : (a) s'il en existe un, l'utiliser ; (b) sinon, un <b>algorithme de remplacement</b> choisit un cadre <b>victime</b> ; (c) écrire la victime sur disque (si modifiée) et mettre à jour les tables de pages et de cadres.</li><li>Lire la page souhaitée dans le cadre libéré ; mettre à jour les tables.</li><li>Relancer le processus utilisateur.</li></ol>
+<p>Le but d'un algorithme de remplacement : <b>minimiser le nombre de fautes de pages</b>. Quelle victime ? La page dont on n'aura plus besoin (impossible à savoir), une page peu utilisée, la page la plus ancienne… Le sommaire annonce <b>NRU, FIFO, LRU</b>.</p>
 <p>Si aucun cadre n'est libre : choisir une <b>victime</b>, l'écrire sur disque si elle est modifiée, charger la page voulue, mettre à jour les tables, relancer le processus. Sans cadre libre, il faut <b>deux transferts</b> (le temps de traitement double) : d'où l'intérêt du <b>dirty bit</b>.</p>
 <p>Un algorithme est évalué sur une <b>chaîne de références</b> en comptant les défauts pour un nombre de cadres donné. Chaîne du cours : <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code>, 3 cadres.</p>
-<h3>FIFO</h3>
-<p>On remplace la page <b>la plus ancienne</b> en mémoire (tête de file ; une page chargée va en fin de file). Simple, mais pas toujours performant : la plus ancienne peut être une variable très utilisée. Sur la chaîne du cours : <b>15 défauts de page</b>.</p>
+<h3>FIFO : premier entré, premier sorti</h3>
+<ul><li>On associe à chaque page le moment où elle a été <b>chargée</b> ; on remplace la <b>plus ancienne</b>.</li><li>File FIFO de toutes les pages en mémoire : <b>tête</b> = plus anciennement chargée (la victime), <b>queue</b> = plus récemment chargée. Toute page chargée va en <b>queue</b>.</li></ul>
+<div class="box warn"><b>Le piège n°1</b><p>L'ancienneté = l'<b>ordre de chargement</b>, pas la dernière utilisation. Un accès réussi (sans faute) <b>ne change pas la file</b>. À l'étape 5, la page 0 est utilisée… et c'est pourtant elle qui est remplacée à l'étape 6.</p></div>
+<h3>Méthode pour construire le tableau</h3>
+<ol><li>Identifier la page demandée ; est-elle déjà dans un cadre ?</li><li>Présente → recopier cadres et file <b>sans modification</b>, pas de faute (OK).</li><li>Absente → <b>faute</b>. Cadre libre s'il en reste, sinon retirer la page en <b>tête</b> de file et <b>réutiliser son cadre</b>.</li><li>Mettre la page chargée en <b>queue</b> de file, noter l'état des cadres.</li></ol>
+<p>La file est un ordre logique : elle ne correspond pas à l'ordre des cadres physiques. Le numéro de cadre ne donne aucune priorité de remplacement.</p>
+<div data-widget="fifoTable"></div>
+<table><tr><th>Indicateur</th><th>Valeur</th></tr><tr><td>Références</td><td>20</td></tr><tr><td>Cadres</td><td>3</td></tr><tr><td>Fautes de pages</td><td><b>15</b> (taux 15/20 = <b>75 %</b>)</td></tr><tr><td>Accès sans faute</td><td>5 (25 %)</td></tr><tr><td>Chargements initiaux (cadres libres)</td><td>3</td></tr><tr><td>Remplacements effectifs</td><td><b>12</b> (= 15 − 3)</td></tr></table>
+<div class="two"><div class="box ok"><b>Avantages</b><p>Simple à comprendre et à programmer · une simple file d'attente, faible coût · ordre de remplacement facile à déterminer.</p></div>
+<div class="box ko"><b>Inconvénients</b><p>Ignore la fréquence et la dernière utilisation · peut évincer une page très utilisée (module d'initialisation vs variable sollicitée en permanence) · anomalie de Belady.</p></div></div>
 <div class="box ko"><b>Anomalie de Belady</b><p>Avec FIFO, <b>plus de cadres peut donner plus de défauts</b>. Chaîne <code>1 2 3 4 1 2 5 1 2 3 4 5</code> : <b>9 défauts avec 3 cadres, 10 avec 4</b>.</p></div>
 <div class="box"><b>Annoncés au sommaire (complément)</b><p><b>LRU</b> : remplacer la page la moins récemment utilisée (12 défauts sur la chaîne du cours). <b>Optimal</b> : remplacer celle qui servira le plus tard (9 défauts, référence théorique, impossible en pratique). <b>NRU</b> : utilise les bits R et M. Les <b>systèmes segmentés</b> et <b>combinés</b> sont aussi annoncés.</p></div>
 <p>Rejoue tout ça dans le <a href="#/ue/se/pagination">simulateur mémoire</a>.</p>
 `});
 
+C.push({ id: 'mmu-tlb', seq: 'Séquence 4 · Mémoire centrale', icone: '🧭', titre: 'Conversion d\'adresses : MMU et TLB', resume: 'Composants, organigramme du cours en 7 étapes, TLB hit/miss, protection, défaut de page, les 4 situations, TLB miss ≠ défaut de page.', html: `
+<h2>Les composants</h2>
+<table><tr><th>Composant</th><th>Rôle</th></tr>
+<tr><td><b>UCT (CPU)</b></td><td>génère l'adresse virtuelle demandée par une instruction</td></tr><tr><td><b>MMU</b></td><td>traduit les adresses et contrôle les droits d'accès</td></tr>
+<tr><td><b>TLB</b></td><td>mémoire associative rapide : cache des traductions page → cadre</td></tr><tr><td><b>Table des pages</b></td><td>associe pages virtuelles et cadres, avec bits de présence et de protection</td></tr>
+<tr><td><b>RAM</b></td><td>contient les pages résidentes</td></tr><tr><td><b>Disque</b></td><td>conserve les pages non résidentes</td></tr><tr><td><b>SE</b></td><td>traite les défauts de pages, charge et remplace les pages</td></tr></table>
+<h2>L'organigramme du cours, étape par étape</h2>
+<ol><li><b>Adresse virtuelle</b> : le CPU produit (p, d).</li>
+<li><b>Recherche dans la TLB</b> (associative, toutes les entrées en parallèle). <b>Hit</b> : cadre obtenu directement, sans table des pages. <b>Miss</b> : il faut consulter la table des pages — ça ne veut <b>pas</b> dire que la page est absente de la RAM.</li>
+<li><b>Vérification des bits de protection</b> (R, W, X), que la traduction vienne de la TLB ou de la table. Écrire dans une page en lecture seule → <b>exception de protection</b>.</li>
+<li><b>Consultation de la table des pages</b> : bit de présence à 1 → récupérer le cadre et mémoriser la traduction dans la TLB ; à 0 → <b>défaut de page</b>, contrôle au SE (qui vérifie d'abord que l'adresse est légitime).</li>
+<li><b>Traitement du défaut de page</b> (point A) : cadre libre → charger sans éviction ; RAM pleine → choisir une <b>victime</b> (FIFO, NRU, LRU…), la sauvegarder si modifiée, charger la page, mettre à jour la table des pages et <b>invalider les traductions TLB</b> devenues fausses.</li>
+<li><b>Mise à jour de la TLB</b> : le prochain accès à la page évitera la table. Évincer une entrée de la TLB ne retire <b>pas</b> la page de la RAM.</li>
+<li><b>Adresse physique</b> : le numéro de page est remplacé par le numéro de cadre, le <b>déplacement est conservé</b>. Après un défaut de page, l'instruction reprend.</li></ol>
+<div data-widget="mmu"></div>
+<h2>Exemple numérique</h2>
+<div class="box"><b>Pages de 4 096 o, page virtuelle 5, déplacement 120, cadre 12</b><p>AV = 5 × 4096 + 120 = <b>20 600</b> → AP = 12 × 4096 + 120 = <b>49 272</b>. Seul le numéro de page/cadre change, les 120 octets de déplacement sont préservés.</p></div>
+<h2>Les 4 situations</h2>
+<table><tr><th>Cas</th><th>TLB</th><th>Page en RAM</th><th>Action</th></tr>
+<tr><td>1</td><td>Hit</td><td>oui</td><td>traduction directe par la MMU</td></tr><tr><td>2</td><td>Miss</td><td>oui</td><td>consulter la table des pages, mettre à jour la TLB</td></tr>
+<tr><td>3</td><td>Miss</td><td>non, cadre libre</td><td>défaut de page : charger dans un cadre disponible</td></tr><tr><td>4</td><td>Miss</td><td>non, RAM pleine</td><td>défaut de page : choisir une victime, remplacer, charger</td></tr></table>
+<h2>TLB miss ou défaut de page ?</h2>
+<table><tr><th></th><th>TLB miss</th><th>Défaut de page</th></tr>
+<tr><td>Ce qui manque</td><td>la <b>traduction</b> dans la TLB</td><td>la <b>page</b> en mémoire centrale</td></tr><tr><td>Table des pages consultée</td><td>oui</td><td>oui</td></tr>
+<tr><td>Lecture disque</td><td>pas nécessairement</td><td>oui si la page doit venir du disque</td></tr><tr><td>Remplacement de page</td><td>pas nécessairement</td><td>possible si aucun cadre libre</td></tr>
+<tr><td>Coût</td><td>faible</td><td>potentiellement élevé (E/S disque)</td></tr></table>
+<div class="box warn"><b>À retenir</b><p>Un TLB miss ne provoque <b>pas</b> systématiquement un défaut de page. Un défaut de page, lui, passe toujours par un miss.</p></div>
+`});
+
 /* ===================== QUIZ ===================== */
 const Q = (chap, q, choix, rep, expl, code) => U.quiz.push({ chap, q, choix, rep, expl, code });
+Q('mmu-tlb', 'Un TLB miss signifie…', ['que la traduction n\'est pas dans la TLB', 'que la page est absente de la RAM', 'un défaut de protection', 'une erreur fatale'], 0, 'La page peut très bien être en RAM : on consulte la table des pages.');
+Q('mmu-tlb', 'Un TLB miss provoque-t-il toujours un défaut de page ?', ['Non', 'Oui', 'Seulement en écriture', 'Seulement si la TLB est pleine'], 0, 'Seulement si le bit de présence de la page est à 0.');
+Q('mmu-tlb', 'Pages de 4096 o : page virtuelle 5, déplacement 120, cadre 12. Adresse physique ?', ['49 272', '20 600', '49 152', '12 120'], 0, '12 × 4096 + 120. L\'adresse virtuelle était 20 600.');
+Q('mmu-tlb', 'Les bits de protection sont vérifiés…', ['que la traduction vienne de la TLB ou de la table des pages', 'seulement en cas de TLB miss', 'seulement en cas de défaut de page', 'par le SE uniquement'], 0, 'Étape 3 de l\'organigramme.');
+Q('mmu-tlb', 'Une entrée évincée de la TLB…', ['ne retire pas la page de la RAM', 'retire la page de la RAM', 'provoque un défaut de page', 'met M à 1'], 0, 'La TLB n\'est qu\'un cache de traductions.');
+Q('mmu-tlb', 'Après avoir remplacé une page victime, le SE doit aussi…', ['invalider les traductions TLB qui pointaient vers elle', 'vider toute la RAM', 'redémarrer le processus depuis le début', 'désactiver la MMU'], 0, 'Sinon la TLB donnerait un cadre qui contient désormais une autre page.');
+Q('mmu-tlb', 'Cas « TLB miss, page en RAM » : action ?', ['consulter la table des pages et mettre à jour la TLB', 'charger la page depuis le disque', 'choisir une victime', 'défaut de protection'], 0, 'Cas 2 des 4 situations.');
+Q('mmu-tlb', 'Cas « TLB miss, page absente, RAM pleine » : action ?', ['défaut de page, choix d\'une victime, remplacement, chargement', 'traduction directe', 'mise à jour de la TLB seulement', 'rien'], 0, 'Cas 4 : c\'est là qu\'intervient FIFO.');
+Q('mmu-tlb', 'Qui traite un défaut de page ?', ['Le système d\'exploitation', 'La TLB', 'Le compilateur', 'Le DMA'], 0, 'Déroutement : la MMU rend la main au SE.');
+Q('pagination', 'FIFO, chaîne du cours, 3 cadres : combien de remplacements effectifs ?', ['12', '15', '20', '3'], 0, '15 fautes − 3 chargements initiaux dans des cadres libres.');
+Q('pagination', 'Taux de fautes de pages FIFO sur la chaîne du cours ?', ['75 %', '25 %', '60 %', '50 %'], 0, '15 / 20.');
+Q('pagination', 'En FIFO, un accès réussi à une page…', ['ne modifie pas la file', 'la place en queue de file', 'la place en tête de file', 'remet son compteur à zéro'], 0, 'L\'ordre est celui du chargement, pas de l\'utilisation.');
+Q('pagination', 'Chaîne du cours, étape 6 (page 3) en FIFO : quelle page est remplacée ?', ['0', '1', '2', '7'], 0, 'La file est 0 → 1 → 2 : la tête 0 sort, bien qu\'utilisée à l\'étape 5.');
+Q('pagination', 'Dans un tableau FIFO, la page chargée prend…', ['le cadre de la page retirée', 'toujours le cadre 0', 'le cadre suivant le dernier utilisé', 'un nouveau cadre'], 0, 'On réutilise le cadre libéré ; la file reste un ordre logique.');
+Q('pagination', 'Chaîne du cours en FIFO : combien d\'accès sans faute ?', ['5', '15', '3', '12'], 0, 'Étapes 5, 12, 13, 16 et 17.');
 Q('processus', 'Un processus est…', ['un programme en cours d\'exécution avec son contexte', 'un fichier exécutable', 'une bibliothèque', 'un thread du noyau'], 0, 'Instance dynamique d\'un programme, avec un environnement processeur et mémoire.');
 Q('processus', 'Quelle étape résout les références externes ?', ['L\'édition de liens', 'La compilation', 'Le chargement', 'La saisie'], 0, 'ld -o toto toto.o produit l\'exécutable.');
 Q('processus', 'cc -c toto.c produit…', ['le module objet toto.o', 'l\'exécutable toto', 'un processus', 'le source'], 0, 'Compilation : vérification de syntaxe + module objet.');
@@ -392,6 +457,12 @@ Q('pagination', 'Partage du code d\'un éditeur (30 Ko de code + 5 Ko de donnée
 
 /* ===================== FLASHCARDS ===================== */
 const F = (chap, recto, verso) => U.flash.push({ chap, recto, verso });
+F('mmu-tlb', 'Les 7 étapes de l\'organigramme MMU/TLB', 'Adresse virtuelle → TLB (hit/miss) → protection → table des pages (présence) → défaut de page (victime) → MAJ TLB → adresse physique.');
+F('mmu-tlb', 'Les 4 situations', '1 hit · 2 miss + page en RAM · 3 miss + défaut, cadre libre · 4 miss + défaut, RAM pleine (victime).');
+F('mmu-tlb', 'TLB miss vs défaut de page', 'Miss : traduction absente du cache, coût faible. Défaut : page absente de la RAM, E/S disque, remplacement possible.');
+F('mmu-tlb', 'Exemple numérique MMU', '4096 o, page 5, d = 120, cadre 12 : AV 20 600 → AP 49 272.');
+F('pagination', 'Bilan FIFO (chaîne du cours)', '20 références, 15 fautes (75 %), 5 OK, 3 chargements initiaux, 12 remplacements.');
+F('pagination', 'Méthode du tableau FIFO', 'Présente → rien ne change · absente → faute, cadre libre ou tête de file, la nouvelle page va en queue.');
 F('processus', 'Chaîne de production (Linux)', 'vi toto.c → cc -c (objet toto.o) → ld (exécutable, références externes) → chargement → processus.');
 F('processus', 'Processus vs programme', 'Programme : objet inerte. Processus : instance dynamique en exécution avec son contexte (CO, PSW, registres, mémoire).');
 F('processus', 'Les 5 états', 'Nouveau, Prêt, Élu, Bloqué, Terminé.');
@@ -549,6 +620,16 @@ X({ id: 'fork-exos', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'fork(
   indices: ['Chaque fork() double le nombre de processus qui exécutent la suite.'],
   correction: `<ol><li><b>2</b> (père + fils) ; « Bonjour » une seule fois (avant le fork, si le tampon de sortie est vidé).</li><li>2³ = <b>8</b> processus → 8 « x ».</li><li>« A » (fils) et « B » (père), <b>dans un ordre non garanti</b>.</li><li>Fils : <b>30</b>, père : <b>120</b> — chacun modifie sa propre copie.</li><li><b>Zombie</b> jusqu'au wait du père ; si le père meurt, le fils est <b>adopté par init</b>, qui récupère son état.</li></ol>` });
 // Séquence 4
+X({ id: 'fifo-officiel', groupe: 'Séquence 4 — Mémoire', titre: 'Document du cours : FIFO pas à pas', source: 'USSI79 — Algorithme de remplacement FIFO', niveau: 2, officielle: true,
+  pitch: 'Les 20 références du cours avec 3 cadres : remplir le tableau complet.',
+  regles: '<p>Chaîne <code>7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1</code>, 3 cadres initialement vides, FIFO. Pour chaque référence : cadres 0 à 2, page retirée, file FIFO (tête → queue), faute ou OK, cumul. Puis donner le bilan (fautes, taux, remplacements effectifs).</p>',
+  indices: ['Les 3 premières références sont des fautes sans remplacement.', 'Étape 6 : la page 0 est retirée alors qu\'elle vient d\'être utilisée.'],
+  correction: '<div data-widget="fifoTable"></div><p><b>Bilan</b> : 15 fautes (75 %), 5 accès OK (25 %), 3 chargements initiaux, <b>12 remplacements effectifs</b>.</p>' });
+X({ id: 'mmu-officiel', groupe: 'Séquence 4 — Mémoire', titre: 'Document du cours : conversion MMU / TLB', source: 'USSI79 — Conversion des adresses MMU et TLB', niveau: 2, officielle: true,
+  pitch: 'Exemple numérique, les 4 situations, TLB miss vs défaut de page.',
+  regles: '<ol><li>Pages de 4 096 o : la page virtuelle 5 est dans le cadre 12. Adresse virtuelle d\'un octet de déplacement 120 ? Adresse physique ?</li><li>Pour chaque cas, donner l\'action : (a) TLB hit ; (b) TLB miss, page en RAM ; (c) TLB miss, page absente, un cadre libre ; (d) TLB miss, page absente, RAM pleine.</li><li>Un TLB miss provoque-t-il toujours un défaut de page ? Comparer les deux (élément absent, lecture disque, remplacement, coût).</li><li>Après le remplacement d\'une page victime, que doit faire le SE vis-à-vis de la TLB ?</li></ol>',
+  indices: ['Le déplacement ne change jamais pendant la traduction.'],
+  correction: '<ol><li>AV = 5 × 4096 + 120 = <b>20 600</b> ; AP = 12 × 4096 + 120 = <b>49 272</b>.</li><li>(a) traduction directe ; (b) consulter la table des pages et mettre à jour la TLB ; (c) défaut de page, chargement dans le cadre libre ; (d) défaut de page, choix d\'une victime (FIFO…), sauvegarde si modifiée, remplacement, chargement.</li><li><b>Non</b>. Miss : la <i>traduction</i> manque, coût faible, pas forcément de disque. Défaut : la <i>page</i> manque en RAM, lecture disque, remplacement possible, coût élevé.</li><li><b>Invalider</b> les entrées TLB qui désignaient la page retirée (sinon la TLB donnerait un cadre qui contient une autre page), puis mettre à jour la table des pages.</li></ol>' });
 X({ id: 'mem-traduction', groupe: 'Séquence 4 — Mémoire', titre: 'Traduire des adresses paginées', source: 'Exercice d\'application', niveau: 2,
   pitch: 'Calculer p, d et l\'adresse physique, repérer un défaut de page.',
   regles: `<p>Pages de <b>1 Ko</b> (1024 o). Table des pages : page 0 → cadre 7, page 1 → cadre 3, page 2 → <i>absente</i>, page 3 → cadre 0, page 4 → cadre 5.</p><ol><li>Traduire les adresses logiques <b>500</b>, <b>1024</b>, <b>3100</b>, <b>2500</b>, <b>4500</b>.</li><li>Combien de bits faut-il pour le déplacement ?</li><li>Un processus de 4 300 octets : nombre de pages et fragmentation interne ?</li></ol>`,

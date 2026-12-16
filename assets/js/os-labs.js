@@ -95,7 +95,9 @@ const ALG_P = { fifo: 'FIFO', lru: 'LRU (complément)', opt: 'Optimal (compléme
 const pageTable = (res, n) => `<div class="res" style="max-height:none"><table style="text-align:center"><tr><th>Réf.</th>${res.steps.map(s => `<th>${s.r}</th>`).join('')}</tr>
   ${Array.from({ length: n }, (_, k) => `<tr><th>Cadre ${k}</th>${res.steps.map(s => `<td style="${s.faute && s.frames[k] === s.r ? 'background:var(--accent-soft);font-weight:700' : ''}">${s.frames[k] ?? ''}</td>`).join('')}</tr>`).join('')}
   <tr><th>Défaut</th>${res.steps.map(s => `<td style="color:var(--ko);font-weight:700">${s.faute ? 'F' : ''}</td>`).join('')}</tr>
-  <tr><th>Victime</th>${res.steps.map(s => `<td class="muted">${s.victime ?? ''}</td>`).join('')}</tr></table></div>`;
+  <tr><th>Victime</th>${res.steps.map(s => `<td class="muted">${s.victime ?? ''}</td>`).join('')}</tr>
+  ${res.steps[0].file ? `<tr><th>File (tête↓)</th>${res.steps.map(s => `<td style="font-size:.75em;line-height:1.2">${s.file.join('<br>')}</td>`).join('')}</tr>` : ''}
+  <tr><th>Cumul</th>${(() => { let c = 0; return res.steps.map(s => `<td class="muted">${s.faute ? ++c : c}</td>`).join(''); })()}</tr></table></div>`;
 
 ROUTE(/^ue\/(\w+)\/pagination$/, ue => {
   const pane = window.__shell(ue, 'lab-pagination', `<h1>🧠 Simulateur mémoire</h1>
