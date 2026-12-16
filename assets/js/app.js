@@ -199,7 +199,7 @@ route(/^ue\/(\w+)\/cours\/([\w-]+)$/, (ue, id) => {
   const d = UE(ue), i = d.chapitres.findIndex(c => c.id === id), c = d.chapitres[i]; if (!c) return go();
   const prev = d.chapitres[i - 1], next = d.chapitres[i + 1];
   shell(ue, 'c-' + id, `<article class="cours"><span class="tag blue">Chapitre ${i + 1}</span><h1>${c.icone} ${esc(c.titre)}</h1>
-    <p class="muted">${esc(c.resume)}</p>${c.html}
+    <p class="muted">${esc(c.resume)}</p>${(() => { const x = window.SIMPLE?.[ue]?.[id]; return x ? `<div class="clair"><div class="clair-h">💡 En clair</div><p>${x.idee}</p><div class="two"><p><b>🖼️ Pour imaginer</b><br>${x.image}</p><p><b>✏️ Exemple</b><br>${x.exemple}</p></div>${x.encore ? `<p><b>🌍 D'autres exemples de la vie réelle</b></p><ul style="margin-top:0">${x.encore.map(e => `<li>${e}</li>`).join('')}</ul>` : ''}<p class="clair-p"><b>⚠️ Le piège</b> : ${x.piege}</p></div><h2 style="border:0;font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Le cours en détail</h2>` : ''; })()}${c.html}
     <div class="box ok"><b>Tu as lu la fiche ?</b><p>Vérifie que c'est acquis :</p>
     <div class="row"><a class="btn small" href="#/ue/${ue}/quiz/${id}">Quiz du chapitre</a><a class="btn small ghost" href="#/ue/${ue}/flash/${id}">Flashcards</a></div></div>
     <div class="row" style="justify-content:space-between;margin-top:30px">
