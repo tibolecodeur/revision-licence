@@ -189,3 +189,5 @@ textarea.sql{width:100%;min-height:140px;font:14px/1.5 var(--mono);padding:12px;
 .clair p{margin:.5em 0}
 .clair .two p{background:var(--surface);border-radius:10px;padding:10px 12px;margin:0}
 .clair-p{background:var(--ko-soft);border-radius:10px;padding:8px 12px}
+.gros{border-left:4px solid #f0a33c;background:var(--surface-2);border-radius:0 12px 12px 0;padding:6px 14px;margin:8px 0 14px}
+.gros p{margin:.45em 0}
