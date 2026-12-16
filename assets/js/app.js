@@ -352,7 +352,7 @@ route(/^ue\/(\w+)\/cas\/([\w-]+)$/, (ue, id) => {
   const d = UE(ue), p = prog(ue), c = d.cas.find(x => x.id === id); if (!c) return go();
   const pane = shell(ue, 'cas', `<article class="cours"><a href="#/ue/${ue}/cas">← Toutes les études de cas</a>
     <h1>${esc(c.titre)}</h1><div><span class="tag">${'★'.repeat(c.niveau)}${'☆'.repeat(3 - c.niveau)}</span><span class="tag">${esc(c.source)}</span></div>
-    <h2>${d.casRegles || 'Règles de gestion'}</h2>${c.regles}
+    <h2>${d.casRegles || 'Règles de gestion'}</h2><div id="rg">${c.regles}</div>
     <h2>Indices</h2>${c.indices.map((t, k) => `<details><summary>Indice ${k + 1}</summary>${t}</details>`).join('')}
     <h2>Correction</h2>
     ${c.officielle === null ? '' : c.officielle ? '<div class="box ok"><b>Correction du cours</b><p>Reprise de la correction fournie par l\'enseignant.</p></div>' : '<div class="box warn"><b>Proposition de correction</b><p>Pas de corrigé officiel dans tes documents : c\'est une solution possible, à confronter avec celle vue en cours. Plusieurs MCD peuvent être justes.</p></div>'}
@@ -360,6 +360,15 @@ route(/^ue\/(\w+)\/cas\/([\w-]+)$/, (ue, id) => {
     ${(() => { const m = c.correction.match(/data-mcd="(\w+)"/); return m && d.schemas?.[m[1]] && !/data-mcd="\w+"[\s\S]*data-mcd=/.test(c.correction) ? `<details><summary>🔁 Voir le passage MCD → MLD animé</summary><div data-widget="mcd2mld:${m[1]}"></div></details>` : ''; })()}
     <label class="row" style="margin-top:16px"><input type="checkbox" id="dn" ${p.cas[id] ? 'checked' : ''}> J'ai fait ce cas</label></article>`, [['Études de cas', 'ue/' + ue + '/cas'], [c.titre]]);
   $('#dn').onchange = e => { if (e.target.checked) { if (!p.cas[id]) REV.xp(40); p.cas[id] = 1; } else delete p.cas[id]; save(); };
+  /* zones de réponse : une par question (ol > li), sinon une grande zone */
+  const rep = p.rep ??= {}, key = k => id + ':' + k;
+  const zone = (k, big) => { const t = document.createElement('textarea'); t.className = 'rep' + (big ? ' big' : '');
+    t.placeholder = big ? 'Ta réponse (entités, associations, cardinalités, MLD…)' : 'Ta réponse…'; t.value = rep[key(k)] || '';
+    t.oninput = () => { rep[key(k)] = t.value; save(); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }; return t; };
+  const lis = [...pane.querySelectorAll('#rg ol > li')];
+  lis.forEach((li, k) => li.append(zone(k)));
+  if (!lis.length) { const h = document.createElement('h2'); h.textContent = '✍️ Ta réponse'; pane.querySelector('#rg').after(h, zone('all', true)); }
+  pane.querySelectorAll('textarea.rep').forEach(t => { if (t.value) requestAnimationFrame(() => { t.style.height = t.scrollHeight + 'px'; }); });
   hydrate(pane, d);
 });
 
