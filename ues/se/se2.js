@@ -289,13 +289,36 @@ C.push({ id: 'pagination', seq: 'Séquence 4 · Mémoire centrale', icone: '📄
 <div class="two"><table><tr><th colspan="3">Table des pages de P1</th></tr><tr><td>Page 1</td><td><code>r--</code></td><td>cadre 2</td></tr><tr><td>Page 2</td><td><code>rw-</code></td><td>cadre 6</td></tr><tr><td>Page 3</td><td><code>r-x</code></td><td>cadre 3</td></tr><tr><td>Page 4</td><td><code>r-x</code></td><td>cadre 7</td></tr></table>
 <table><tr><th colspan="3">Table des pages de P2</th></tr><tr><td>Page 1</td><td><code>r--</code></td><td>cadre 2</td></tr><tr><td>Page 2</td><td><code>rw-</code></td><td>cadre 8</td></tr></table></div>
 <p>La <b>table des cadres</b> (vue du SE) dit, pour chaque cadre, quelle page de quel processus il contient : cadre 2 → page 1 de P1 et P2, cadre 3 → page 3 de P1, cadre 6 → page 2 de P1, cadre 7 → page 4 de P1, cadre 8 → page 2 de P2, cadres 1, 4, 5 libres. Une écriture de P2 dans sa page 1 est refusée par le matériel (<code>r--</code>).</p></div>
-<h2>Entrée de la table des pages</h2>
-<div class="mld">[ Présence | Référencé | Modifié | Protection | N° de cadre ]</div>
-<table><tr><th>Bit</th><th>Rôle</th></tr>
-<tr><td><b>Présence</b> (valide)</td><td>1 : page en mémoire ; 0 : absente → défaut de page</td></tr>
-<tr><td><b>Protection</b></td><td>accès autorisés : lecture / écriture / exécution</td></tr>
-<tr><td><b>Modifié</b> (M, dirty bit)</td><td>positionné par le matériel lors d'une écriture. À l'éviction : M = 1 → <b>réécrire</b> sur disque ; M = 0 → simplement retirer</td></tr>
-<tr><td><b>Référencé</b> (R)</td><td>mis à chaque accès (lecture ou écriture) ; aide à choisir la page à retirer</td></tr></table>
+<h2>Entrée de la table des pages : les bits de validité, protection, modifié, référencé</h2>
+<p>Chaque ligne de la table des pages ne contient pas que le numéro de cadre : elle porte aussi des <b>petits drapeaux</b> (des bits à 0 ou 1) que la MMU et le système regardent à chaque accès.</p>
+<div class="mld">[ Présence (V) | Référencé (R) | Modifié (M) | Protection (L/E/X) | N° de cadre ]</div>
+<table><tr><th>Bit</th><th>Qui le met ?</th><th>Rôle</th><th>Comme dans la vraie vie</th></tr>
+<tr><td><b>Présence / validité</b> (V)</td><td>le SE (au chargement / à l'éviction)</td><td><b>1 = valide</b> : la page est en RAM, l'entrée peut être utilisée.<br><b>0 = invalide</b> : page pas chargée → la MMU déclenche un <b>défaut de page</b> (déroutement vers le SE).</td><td>Le livre est-il en rayon (1) ou en réserve (0) ?</td></tr>
+<tr><td><b>Protection</b> (L / E / X)</td><td>le SE (selon le type de page)</td><td>type d'accès <b>autorisé</b> : lecture, écriture, exécution. Accès non conforme → <b>défaut de protection</b> (exception).</td><td>Badge d'accès : « consultation seulement » ou « modification autorisée ».</td></tr>
+<tr><td><b>Modifié</b> (M, dirty bit)</td><td>le <b>matériel</b>, à chaque <b>écriture</b></td><td>à l'éviction : <b>M = 1</b> → réécrire la page sur disque ; <b>M = 0</b> → simplement la retirer (la copie du disque est encore bonne).</td><td>Livre annoté : il faut le recopier avant de le rendre.</td></tr>
+<tr><td><b>Référencé</b> (R)</td><td>le <b>matériel</b>, à chaque accès (lecture <b>ou</b> écriture)</td><td>dit si la page a servi récemment → aide l'algorithme de remplacement (NRU, LRU, horloge) à choisir la victime.</td><td>Le livre a-t-il été emprunté récemment ?</td></tr></table>
+
+<h3>Le bit de validité en détail</h3>
+<p>Grâce à la mémoire virtuelle, <b>toutes les pages d'un processus n'ont pas besoin d'être en mémoire</b> pendant l'exécution. Il faut donc, pour chaque entrée, un bit qui dit si elle est utilisable :</p>
+<ul><li><b>Bit = 1 (valide)</b> : l'entrée est valide, la MMU recopie le numéro de cadre et calcule l'adresse physique.</li>
+<li><b>Bit = 0 (invalide)</b> : la page n'est pas en mémoire → <b>exception (faute de page)</b>, traitée par le SE, qui vérifie d'abord que l'adresse est <b>légitime</b> (une entrée invalide peut aussi correspondre à une adresse qui n'appartient pas au processus → erreur).</li></ul>
+<p><b>Bénéfices</b> : moins de mémoire par processus → <b>plus de processus</b> en mémoire en même temps, et des processus <b>plus grands que la RAM</b>.</p>
+
+<h3>Les bits de protection en détail</h3>
+<ul><li>Chaque entrée contient <b>un ou plusieurs bits de protection</b>, chacun associé à un <b>type d'accès</b> : lecture/écriture, lecture seule, exécution.</li>
+<li>Ils sont vérifiés à <b>chaque accès</b>, que la traduction vienne de la <b>TLB</b> ou de la <b>table des pages</b>.</li>
+<li>Les <b>pages partagées</b> (le code d'un éditeur utilisé par 40 personnes, par exemple) sont mises en <b>lecture seule</b> : on dit que le code est <b>réentrant</b>. Une tentative d'écriture → <b>exception de protection</b>. Ça empêche un processus de modifier des données lues par un autre.</li></ul>
+
+<div class="box ok"><b>Exemple : que se passe-t-il ?</b>
+<table><tr><th>Page</th><th>V</th><th>Protection</th><th>M</th><th>Cadre</th></tr>
+<tr><td>0 (code)</td><td>1</td><td>L + X</td><td>0</td><td>5</td></tr>
+<tr><td>1 (données)</td><td>1</td><td>L + E</td><td>1</td><td>2</td></tr>
+<tr><td>2 (pile)</td><td>0</td><td>L + E</td><td>0</td><td>–</td></tr></table>
+<ul><li><b>Lire</b> la page 0 → V = 1, lecture autorisée → OK, cadre 5.</li>
+<li><b>Écrire</b> dans la page 0 → V = 1 mais pas de droit E → <b>défaut de protection</b>.</li>
+<li><b>Lire</b> la page 2 → V = 0 → <b>défaut de page</b> : le SE charge la page.</li>
+<li>Évincer la page 1 → M = 1 → il faut d'abord la <b>réécrire sur le disque</b>.</li></ul></div>
+<div class="box warn"><b>Ne pas confondre</b><p><b>Défaut de page</b> = la page n'est pas en RAM (bit V = 0) → on la charge et on reprend. <b>Défaut de protection</b> = la page est là, mais l'accès est interdit (bits de protection) → exception, le processus est en général arrêté.</p></div>
 <h2>TLB : la mémoire associative</h2>
 <p>Pour accélérer la traduction, on garde les dernières correspondances <b>page → cadre</b> dans un petit cache de registres associatifs : le <b>TLB</b> (Translation Look-aside Buffer). Toutes les entrées sont comparées <b>en parallèle</b>.</p>
 <ol><li>La MMU cherche la page dans le TLB. Trouvée et accès conforme → cadre pris directement. Trouvée mais accès non conforme → <b>défaut de protection</b>.</li><li>Sinon, la MMU consulte la table des pages.</li><li>Bit de présence à 1 → elle remplace une entrée du TLB par celle-ci.</li><li>Bit de présence à 0 → <b>défaut de page</b>.</li></ol>
@@ -353,6 +376,11 @@ C.push({ id: 'mmu-tlb', seq: 'Séquence 4 · Mémoire centrale', icone: '🧭', 
 
 /* ===================== QUIZ ===================== */
 const Q = (chap, q, choix, rep, expl, code) => U.quiz.push({ chap, q, choix, rep, expl, code });
+Q('pagination', 'Le bit de validité (présence) d\'une entrée vaut 0. Que se passe-t-il à l\'accès ?', ['Défaut de page : le SE charge la page', 'Défaut de protection', 'La MMU utilise le cadre 0', 'Rien, l\'accès continue'], 0, 'Bit à 0 = page pas en mémoire → la MMU déroute vers le SE (faute de page).');
+Q('pagination', 'Un processus écrit dans une page présente mais marquée en lecture seule. Résultat ?', ['Défaut de protection (exception)', 'Défaut de page', 'Le bit M passe à 1 et c\'est tout', 'La page est rechargée'], 0, 'La page est là, mais le droit d\'écriture manque : ce sont les bits de protection qui bloquent.');
+Q('pagination', 'Qui positionne le bit Modifié (M) ?', ['Le matériel, lors d\'une écriture dans la page', 'Le SE, au chargement', 'Le programmeur', 'La TLB, à chaque lecture'], 0, 'M est mis par le matériel quand la page est écrite ; à l\'éviction, M = 1 → réécrire sur disque.');
+Q('pagination', 'Les bits de protection sont vérifiés…', ['À chaque accès, que la traduction vienne de la TLB ou de la table', 'Seulement en cas de TLB miss', 'Seulement au chargement de la page', 'Seulement pour les pages partagées'], 0, 'Même avec un TLB hit, un accès non conforme provoque un défaut de protection.');
+Q('pagination', 'Pourquoi met-on les pages de code partagées en lecture seule ?', ['Pour qu\'aucun processus ne modifie ce que les autres utilisent', 'Pour accélérer la TLB', 'Pour éviter les défauts de page', 'Pour réduire la fragmentation interne'], 0, 'Code réentrant : une écriture déclenche une exception de protection.');
 Q('mmu-tlb', 'Un TLB miss signifie…', ['que la traduction n\'est pas dans la TLB', 'que la page est absente de la RAM', 'un défaut de protection', 'une erreur fatale'], 0, 'La page peut très bien être en RAM : on consulte la table des pages.');
 Q('mmu-tlb', 'Un TLB miss provoque-t-il toujours un défaut de page ?', ['Non', 'Oui', 'Seulement en écriture', 'Seulement si la TLB est pleine'], 0, 'Seulement si le bit de présence de la page est à 0.');
 Q('mmu-tlb', 'Pages de 4096 o : page virtuelle 5, déplacement 120, cadre 12. Adresse physique ?', ['49 272', '20 600', '49 152', '12 120'], 0, '12 × 4096 + 120. L\'adresse virtuelle était 20 600.');
@@ -457,6 +485,10 @@ Q('pagination', 'Partage du code d\'un éditeur (30 Ko de code + 5 Ko de donnée
 
 /* ===================== FLASHCARDS ===================== */
 const F = (chap, recto, verso) => U.flash.push({ chap, recto, verso });
+F('pagination', 'Bit de présence / validité', '1 = page en RAM, entrée utilisable. 0 = page absente → défaut de page (le SE vérifie que l\'adresse est légitime puis charge la page).');
+F('pagination', 'Bits de protection', 'Type d\'accès autorisé à la page : lecture / écriture / exécution. Vérifiés à chaque accès (TLB ou table). Accès non conforme → défaut de protection.');
+F('pagination', 'Défaut de page vs défaut de protection', 'Défaut de page : page absente (V = 0), on la charge. Défaut de protection : page présente mais accès interdit (ex. écriture en lecture seule).');
+F('pagination', 'Pages partagées et protection', 'Le code partagé est en lecture seule (code réentrant) : une écriture déclenche une exception de protection.');
 F('mmu-tlb', 'Les 7 étapes de l\'organigramme MMU/TLB', 'Adresse virtuelle → TLB (hit/miss) → protection → table des pages (présence) → défaut de page (victime) → MAJ TLB → adresse physique.');
 F('mmu-tlb', 'Les 4 situations', '1 hit · 2 miss + page en RAM · 3 miss + défaut, cadre libre · 4 miss + défaut, RAM pleine (victime).');
 F('mmu-tlb', 'TLB miss vs défaut de page', 'Miss : traduction absente du cache, coût faible. Défaut : page absente de la RAM, E/S disque, remplacement possible.');
@@ -500,6 +532,11 @@ F('pagination', 'FIFO et Belady', 'FIFO remplace la plus ancienne. Belady : plus
 
 /* ===================== EXERCICES ===================== */
 const X = c => U.cas.push({ officielle: false, ...c });
+X({ groupe: 'Séquence 4', id: 'bits-table', titre: 'Bits de validité et de protection', source: 'Séq. 4 — table des pages', niveau: 1,
+  pitch: 'Lire une table des pages avec ses bits V, protection, M et dire ce qui se passe à chaque accès.',
+  regles: '<p>Pages de 1 Ko. Table des pages du processus :</p><table><tr><th>Page</th><th>V</th><th>Protection</th><th>M</th><th>R</th><th>Cadre</th></tr><tr><td>0</td><td>1</td><td>L + X</td><td>0</td><td>1</td><td>4</td></tr><tr><td>1</td><td>1</td><td>L + E</td><td>1</td><td>1</td><td>7</td></tr><tr><td>2</td><td>0</td><td>L + E</td><td>0</td><td>0</td><td>–</td></tr><tr><td>3</td><td>1</td><td>L</td><td>0</td><td>0</td><td>1</td></tr></table><p>Pour chaque accès, dis ce qui se passe (adresse physique, défaut de page ou défaut de protection) :</p><ol><li>Lecture à l\'adresse 100.</li><li>Écriture à l\'adresse 1 030.</li><li>Lecture à l\'adresse 2 100.</li><li>Écriture à l\'adresse 3 200.</li><li>On doit libérer un cadre : vaut-il mieux évincer la page 1 ou la page 3 ? Pourquoi ?</li></ol>',
+  indices: ['Page = adresse ÷ 1024, déplacement = reste. Regarde d\'abord V, puis la protection.', 'À l\'éviction, M = 1 oblige à réécrire la page sur le disque (plus coûteux). R = 0 veut dire « pas utilisée récemment ».'],
+  correction: '<ol><li>100 → page 0, d = 100. V = 1, lecture autorisée → <b>4 × 1024 + 100 = 4 196</b>.</li><li>1 030 → page 1, d = 6. V = 1, écriture autorisée → <b>7 × 1024 + 6 = 7 174</b> (M reste à 1).</li><li>2 100 → page 2, d = 52. V = 0 → <b>défaut de page</b> : le SE charge la page puis l\'instruction reprend.</li><li>3 200 → page 3, d = 128. V = 1 mais protection = lecture seule → <b>défaut de protection</b> (exception).</li><li><b>Page 3</b> : R = 0 (pas utilisée récemment) et M = 0 (pas besoin de la réécrire, on la retire simplement). La page 1 est modifiée et récente.</li></ol>' });
 const tbl = (head, rows) => `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 // étude de cas séquence 1
 X({ id: 'etude-cas-seq1', groupe: 'Séquence 1', titre: 'Étude de cas : station Linux du service administratif', source: 'USSI79 SEQ1 — Étude de cas', niveau: 3,
