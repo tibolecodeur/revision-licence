@@ -121,7 +121,7 @@ ${flow(['1. Prog B|s\'exécute (CO=1002)', '2. IRQ|levée (ex. IRQ 3)', '3. Sauv
 <h2>Monoprogrammation vs multiprogrammation</h2>
 <div class="two"><div class="card"><h3>Monoprogrammé</h3><p>Un seul programme : pendant que A fait une E/S, il est <b>bloqué</b> et le <b>CPU est inactif</b>. « On peut faire mieux ! »</p></div>
 <div class="card"><h3>Multiprogrammé</h3><p>Plusieurs programmes en MC : quand A lance une E/S, le CPU passe à <b>B</b>. À la fin de l'E/S, une <b>interruption</b> réveille A → <b>vrai parallélisme</b> CPU / E/S.</p></div></div>
-<p>Entraîne-toi avec l'exercice <a href="#/ue/se/cas/chronogramme">chronogramme</a>.</p>
+<p>Entraîne-toi avec l'exercice <a href="#/ue/se/cas/n-chrono">chronogramme</a>.</p>
 `});
 
 /* ===== 4. Appels système ===== */
