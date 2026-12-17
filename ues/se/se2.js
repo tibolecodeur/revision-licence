@@ -102,30 +102,191 @@ C.push({ id: 'ordonnancement', seq: 'Séquence 2 · Processus et ordonnancement'
 <div class="box ok"><b>À toi de jouer</b><p>Tous ces exemples sont préchargés dans le <a href="#/ue/se/ordo">simulateur d'ordonnancement</a>.</p></div>
 `});
 
-C.push({ id: 'linux-proc', seq: 'Séquence 2 · Processus et ordonnancement', icone: '🐧', titre: 'Processus et threads sous Linux', resume: 'Caractéristiques d\'un processus UNIX, PID, hiérarchie (init, getty, shell), fork, exec, exit, wait, zombie, threads POSIX.', html: `
+C.push({ id: 'linux-proc', seq: 'Séquence 2 · Processus et ordonnancement', icone: '🐧', titre: 'Processus et threads sous Linux', resume: 'Processus UNIX, table des processus, hiérarchie (init, getty, shell), getpid/getppid, fork, ce dont le fils n\'hérite pas, chaîne de processus, orphelins, exec, exit, zombie, wait/waitpid, threads POSIX.', html: `
 <h2>Un processus UNIX</h2>
-<p>Programme en cours d'exécution caractérisé par : un <b>PID</b> unique ; un <b>espace d'adressage</b> (code, données, pile) ; un <b>état</b> ; l'état des <b>registres</b> à la dernière suspension (CO, PSW, sommet de pile) ; une <b>priorité</b> ; les <b>ressources</b> allouées (fichiers ouverts, mémoire, périphériques) ; les <b>signaux</b> à capturer/masquer/ignorer ; son père, ses fils, son groupe, ses variables d'environnement, ses statistiques…</p>
-<p>La <b>table des processus</b> (une entrée = un PCB) permet au SE de localiser et gérer tous les processus. Sous UNIX le BCP se décompose en une entrée <code>struct proc</code> (<code>&lt;sys/proc.h&gt;</code>) et une <b>zone u</b> <code>struct user</code> (<code>&lt;sys/user.h&gt;</code>). Les processus communiquent entre eux par des <b>appels système</b>.</p>
+<p>Un <b>processus UNIX</b> est un <b>programme en cours d'exécution</b>. Il est caractérisé par :</p>
+<ul><li>un <b>numéro d'identification unique</b> : le <b>PID</b> ;</li>
+<li>un <b>espace d'adressage</b> : code, données, piles d'exécution ;</li>
+<li>un <b>état principal</b> : prêt, en cours d'exécution, bloqué… ;</li>
+<li>l'<b>état des registres</b> lors de la dernière suspension (CO, PSW, sommet de pile…) ;</li>
+<li>une <b>priorité</b> ;</li>
+<li>les <b>ressources allouées</b> : fichiers ouverts, mémoire, périphériques… ;</li>
+<li>les <b>signaux</b> à capturer, masquer ou ignorer, et les actions associées ;</li>
+<li>d'autres infos : son <b>père</b>, ses <b>fils</b>, son groupe, ses variables d'environnement, ses statistiques et limites d'utilisation des ressources.</li></ul>
+<p>Le SE garde tout ça dans la <b>table des processus</b> : <b>une entrée par processus (le PCB)</b>. Elle lui permet de <b>localiser et gérer</b> tous les processus.</p>
+
+<h2>Table des processus dans UNIX</h2>
+<p>Un processus UNIX se décompose en deux parties :</p>
+<table><tr><th>Partie</th><th>Contenu</th><th>Visible par</th></tr>
+<tr><td><b>Espace d'adressage</b></td><td>code, données, pile</td><td>l'utilisateur / le programmeur</td></tr>
+<tr><td><b>Bloc de contrôle (BCP / PCB)</b></td><td>• une <b>entrée dans la table des processus</b> du noyau : <code>struct proc</code> (<code>&lt;sys/proc.h&gt;</code>)<br>• une <b>zone u</b> : <code>struct user</code> (<code>&lt;sys/user.h&gt;</code>)</td><td>interne au <b>noyau</b></td></tr></table>
+<p>Les processus UNIX communiquent entre eux et avec le reste du monde grâce aux <b>appels système</b>.</p>
+
 <h2>Hiérarchie des processus</h2>
-<ol><li>Le programme d'<b>amorce</b> charge une partie du SE, détecte le matériel, initialise, et crée le <b>processus 0</b> (<i>swapper</i>, gestionnaire des pages).</li><li>Le processus 0 crée <b>init (PID 1)</b> et le <b>démon des pages (PID 2)</b>.</li><li>Les autres processus descendent d'<b>init</b> : il crée un <b>getty</b> par terminal (attend login/mot de passe) ; après connexion, getty est remplacé par <b>login</b> puis un <b>shell</b>, ancêtre de tous les processus de la session (ex. <code>ls -l</code>).</li></ol>
-<ul><li><code>getpid()</code> : PID du processus ; <code>getppid()</code> : PID du père.</li><li>Tout processus a un père, sauf le premier. S'il perd son père, il est <b>adopté par init</b>.</li><li>Père et fils s'exécutent en <b>concurrence</b> (asynchrone). Le père peut suspendre ses fils, les détruire (<code>kill</code>), attendre leur fin (<code>wait</code>), mais pas les renier.</li></ul>
+<p>Tout UNIX repose sur un <b>arbre</b> de processus :</p>
+<ol><li>Le <b>programme amorce</b> charge une partie du SE depuis le disque. Cette partie détermine les caractéristiques du matériel, fait des initialisations et crée le <b>processus 0</b> (PID 0, <b>swapper</b>, gestionnaire des pages).</li>
+<li>Le processus 0 fait d'autres initialisations (ex. système de fichiers) puis crée 2 processus : <b>init (PID 1)</b> et le <b>démon des pages (PID 2)</b>.</li>
+<li>Tous les autres processus sont créés à partir d'<b>init</b>.</li></ol>
+<div class="mcd-box"><svg viewBox="0 0 560 300" width="560"><defs><marker id="arrlp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-size="12" text-anchor="middle">
+<rect x="205" y="6" width="150" height="38" rx="9" style="fill:var(--surface-2);stroke:var(--line)"/><text x="280" y="23" font-weight="700">Processus 0</text><text x="280" y="38" font-size="10">swapper</text>
+<rect x="130" y="72" width="130" height="38" rx="9" style="fill:var(--ent);stroke:var(--line)"/><text x="195" y="89" font-weight="700">init (PID 1)</text><text x="195" y="103" font-size="10">ancêtre des autres</text>
+<rect x="300" y="72" width="150" height="38" rx="9" style="fill:var(--surface-2);stroke:var(--line)"/><text x="375" y="95" font-weight="700">démon des pages (2)</text>
+<rect x="10" y="140" width="110" height="34" rx="9" style="fill:var(--asso);stroke:var(--line)"/><text x="65" y="161" font-weight="700">getty</text>
+<rect x="140" y="140" width="110" height="34" rx="9" style="fill:var(--asso);stroke:var(--line)"/><text x="195" y="161" font-weight="700">getty</text>
+<rect x="270" y="140" width="110" height="34" rx="9" style="fill:var(--surface-2);stroke:var(--line)"/><text x="325" y="161" font-weight="700">démons (inetd…)</text>
+<rect x="10" y="200" width="110" height="34" rx="9" style="fill:var(--asso);stroke:var(--line)"/><text x="65" y="215" font-weight="700">login</text><text x="65" y="228" font-size="10">/etc/passwd</text>
+<rect x="10" y="258" width="110" height="34" rx="9" style="fill:var(--ent);stroke:var(--line)"/><text x="65" y="279" font-weight="700">shell</text>
+<rect x="160" y="258" width="90" height="34" rx="9" style="fill:var(--surface-2);stroke:var(--line)"/><text x="205" y="279">ls -l</text>
+<rect x="270" y="258" width="100" height="34" rx="9" style="fill:var(--surface-2);stroke:var(--line)"/><text x="320" y="279">prog.exe</text>
+</g><g stroke="currentColor" stroke-width="1.6" fill="none">
+<path d="M260 44 L205 70" marker-end="url(#arrlp)"/><path d="M300 44 L360 70" marker-end="url(#arrlp)"/>
+<path d="M170 110 L75 138" marker-end="url(#arrlp)"/><path d="M195 110 L195 138" marker-end="url(#arrlp)"/><path d="M220 110 L315 138" marker-end="url(#arrlp)"/>
+<path d="M65 174 L65 198" marker-end="url(#arrlp)"/><path d="M65 234 L65 256" marker-end="url(#arrlp)"/>
+<path d="M120 275 L158 275" marker-end="url(#arrlp)"/><path d="M120 268 Q200 240 280 256" marker-end="url(#arrlp)"/></g></svg></div>
+<ul><li><b>init</b> crée un processus <b>getty</b> pour chaque terminal reconnu (fichier <code>/etc/inittab</code>). getty attend une connexion (login + mot de passe).</li>
+<li>Quand l'utilisateur est admis (vérifié avec <code>/etc/passwd</code>), getty est remplacé par un <b>shell</b>. Ce shell appartient à l'utilisateur : c'est l'<b>ancêtre de tous les processus</b> qu'il crée pendant sa session (<code>ls -l</code>, <code>prog.exe</code>…).</li></ul>
+
+<h2>Relations père / fils</h2>
+<table><tr><th>Appel</th><th>Rôle</th></tr>
+<tr><td><code>getpid()</code></td><td>renvoie le <b>PID</b> du processus (unique)</td></tr>
+<tr><td><code>getppid()</code></td><td>renvoie le PID de son <b>père</b></td></tr></table>
+<ul><li>Chaque processus a un <b>père</b>, sauf le premier créé (structure en arbre).</li>
+<li>S'il perd son père (le père se termine avant lui), il est <b>tout de suite adopté par init (PID 1)</b> : on dit qu'il est <b>orphelin</b>.</li>
+<li>Le père s'exécute <b>en concurrence</b> avec ses fils (exécution <b>asynchrone</b>).</li>
+<li>Un fils peut <b>partager</b> certaines ressources (mémoire, fichiers) avec son père ou avoir les siennes ; le père peut contrôler l'usage des ressources partagées.</li>
+<li>Le père a une certaine <b>autorité</b> sur ses fils : il peut les <b>suspendre</b>, les <b>détruire</b> (<code>kill</code>), <b>attendre leur fin</b> (<code>wait</code>)… mais <b>pas les renier</b>.</li>
+<li>Création = <b>duplication</b> de l'espace d'adressage et de certaines tables du créateur (<code>fork()</code>) : ça facilite la création et le partage, et le fils <b>hérite des résultats déjà calculés</b>. Un processus peut aussi <b>remplacer son code</b> par un autre (<code>exec()</code>).</li></ul>
+
 <h2>fork() : créer par duplication</h2>
-<p><code>fork()</code> attribue un PID au fils, crée son entrée dans la table des processus, <b>duplique l'espace d'adressage</b> du père. Le fils hérite des résultats déjà calculés ; père et fils partagent les fichiers ouverts avant le fork, mais ont chacun leur <b>image mémoire privée</b>.</p>
-<table><tr><th>Valeur de retour de fork()</th><th>Dans…</th></tr><tr><td><b>0</b></td><td>le fils</td></tr><tr><td><b>PID du fils</b></td><td>le père</td></tr><tr><td><b>négative</b></td><td>échec (mémoire insuffisante, limite atteinte)</td></tr></table>
-<p>Les deux continuent <b>à l'instruction qui suit fork()</b>, en temps partagé : l'ordre des affichages n'est pas garanti.</p>
+<p>L'appel système <code>fork()</code>, sous le contrôle du système :</p>
+<ol><li>attribue un <b>PID</b> au fils ;</li><li>ajoute et initialise une <b>entrée dans la table des processus</b> (PCB) : descripteurs de fichiers ouverts, répertoire de travail courant… ;</li><li><b>duplique l'espace d'adressage</b> du processus qui appelle <code>fork()</code>.</li></ol>
+<table><tr><th>Valeur de retour de fork()</th><th>Dans quel processus ?</th></tr>
+<tr><td><b>0</b></td><td>le <b>fils</b> (processus créé)</td></tr>
+<tr><td><b>PID du fils</b> (&gt; 0)</td><td>le <b>père</b> (créateur)</td></tr>
+<tr><td><b>négative</b> (−1)</td><td><b>échec</b> : manque de mémoire ou nombre max de processus atteint</td></tr></table>
+<ul><li>Au retour de <code>fork()</code>, père et fils <b>continuent tous les deux à l'instruction qui suit fork()</b>, en temps partagé et de façon <b>concurrente</b>.</li>
+<li>Le fils exécute le <b>même programme</b> sur une <b>copie des données</b> du père au moment du fork (y compris une copie de la pile et du <b>compteur ordinal</b>).</li>
+<li>Chacun a sa <b>propre image mémoire privée</b>, mais ils <b>partagent les fichiers ouverts</b> par le père avant le fork.</li>
+<li><b>Un seul appel, deux retours</b> : tout se passe comme si les deux avaient appelé <code>fork()</code>, chacun reprend au même point… mais dans un processus différent.</li></ul>
+<h3>Le premier exemple du cours (pere.c)</h3>
+<pre><code>int main() {
+  printf("Bonjour de %d\\n", getpid());
+  fork();
+  printf("Fin de , PID %d\\n", getpid());
+}</code></pre>
+<div class="two"><pre><code>&gt;pere
+Bonjour de 14879
+Fin de 14879
+Fin de 14880
+&gt;</code></pre><pre><code>&gt;pere
+Bonjour de 15000
+Fin de 15000
+&gt;Fin de 15001</code></pre></div>
+<p>« Bonjour » <b>1 fois</b> (avant le fork, un seul processus), « Fin » <b>2 fois</b> (père + fils). D'une exécution à l'autre : les <b>PID changent</b>, l'<b>ordre</b> des « Fin » peut changer (une 3ᵉ exécution du cours affiche 12298 avant 12297), et l'invite <code>&gt;</code> peut s'afficher <b>avant</b> le message du fils (le shell n'attend que le père).</p>
+<h3>Distinguer le père du fils</h3>
+<p>Pour que les deux ne fassent pas la même chose, on teste la <b>valeur de retour</b> de <code>fork()</code> :</p>
+<pre><code>pid_t fils_pid = fork();
+if (fils_pid == 0)      printf("Je suis le fils, PID %d\\n", getpid());
+else if (fils_pid > 0)  printf("Je suis le père, PID %d\\n", getpid());
+else                    printf("Erreur à la création du fils");</code></pre>
+
+<h2>Génétique : ce dont le fils n'hérite pas</h2>
+<p>Le fils hérite de presque tout. Il est plus simple de retenir ce dont il <b>n'hérite pas</b> :</p>
+<ul><li>son <b>PID</b> (attribué par le système) ;</li><li>le <b>PID de son père</b> (son père, c'est le processus qui a fait fork) ;</li><li>ses <b>temps d'exécution</b> (statistiques remises à zéro) ;</li><li>les <b>verrous sur les fichiers</b> détenus par le père, qui restent à lui seul.</li></ul>
+
+<h2>Exemple : la variable a (tfork.c)</h2>
 <pre><code>int a = 20;
-switch (pid = fork()) {
-  case -1: perror("le fork a échoué !"); break;
-  case 0:  printf("ici processus fils, PID %d\\n", getpid()); a += 10;  break;
-  default: printf("ici processus père, PID %d\\n", getpid()); a += 100;
-}
-printf("Fin du Process %d avec a = %d\\n", getpid(), a);
-// fils : a = 30   père : a = 120   (copies séparées de a)</code></pre>
-<h2>exec(), exit(), wait()</h2>
-<ul><li><code>exec()</code> <b>remplace le code</b> du processus par un autre programme. Pour lancer un autre programme : <code>fork()</code> puis <code>exec()</code> dans le fils. Si <code>exec()</code> réussit, <b>il ne revient jamais</b>.</li>
-<li><code>exit(int)</code> : terminaison volontaire ; <code>kill(pid, SIGTERM)</code> : éliminer un autre processus (sous conditions).</li>
-<li>Quand un fils se termine : son état de terminaison est enregistré dans son PCB, la plupart des ressources sont libérées, il passe à l'état <b>zombie</b> (<code>&lt;defunct&gt;</code>). PCB et PID restent jusqu'à ce que le père récupère l'état avec <code>wait(status)</code> ou <code>waitpid(pid, status, options)</code>.</li>
-<li>Si un processus est tué par <code>kill</code>, le signal est aussi envoyé à ses fils.</li></ul>
+int main() {
+  pid_t pid;
+  switch (pid = fork()) {
+    case -1: perror("le fork a échoué !"); break;
+    case 0:  printf("ici processus fils, le PID %d.\\n", getpid()); a += 10;  break;
+    default: printf("ici processus père, le PID %d.\\n", getpid()); a += 100;
+  }
+  printf("Fin du Process %d avec a = %d\\n", getpid(), a);   // les deux exécutent cette ligne
+  return 0;
+}</code></pre>
+<pre><code>ici processus père, le PID 12339.
+ici processus fils, le PID 12340.
+Fin du Process 12340 avec a = 30.    ← a du fils
+Fin du Process 12339 avec a = 120.   ← a du père</code></pre>
+<p>Le fils a <b>30</b> (20 + 10), le père <b>120</b> (20 + 100) : chacun modifie <b>sa propre copie</b> de <code>a</code>. L'ordre des lignes varie d'une exécution à l'autre.</p>
+
+<h2>Exemple : une chaîne de processus (chaine.c)</h2>
+<pre><code>int main(void) {
+  int i, j, k, n = 5;
+  pid_t fils_pid;
+  for (i = 1; i &lt; n; i++) {
+    fils_pid = fork();
+    if (fils_pid &gt; 0) break;      // le père sort de la boucle
+    printf("Processus %d avec pere %d\\n", getpid(), getppid());
+  }
+  for (j = 1; j &lt; 100000; j++)    // pour faire perdre du temps
+    for (k = 1; k &lt; 1000; k++);
+}</code></pre>
+<p>À chaque tour, le <b>père s'arrête</b> (break) et seul le <b>fils continue</b> la boucle et refait un fork : on obtient une <b>chaîne de n − 1 = 4 processus</b> créés (chacun est le fils du précédent).</p>
+<pre><code>Processus 23707 avec pere 23706
+Processus 23708 avec pere 23707
+Processus 23709 avec pere 23708
+Processus 23710 avec pere 23709</code></pre>
+<div class="box warn"><b>Et si on enlève les boucles finales (chaine.c bis) ?</b><p>Chaque père se termine <b>tout de suite</b>, avant que son fils affiche son message. Le fils est donc <b>orphelin</b> et <b>adopté par init</b> : tous affichent <code>avec pere 1</code>.</p>
+<pre><code>Processus 23778 avec pere 1
+Processus 23779 avec pere 1
+Processus 23780 avec pere 1
+Processus 23781 avec pere 1</code></pre></div>
+
+<h2>exec() : remplacer le programme</h2>
+<p>Objectif : créer un processus qui <b>n'est pas une copie</b> du créateur. UNIX offre la famille <code>exec()</code> (<code>execve, execl, execv, execle, execlp, execvp</code>). Principe :</p>
+<ol><li><b>efface l'image mémoire</b> du processus actuel ;</li><li><b>charge un autre programme</b> (passé en paramètre) ;</li><li>reconstruit l'entrée dans la table des processus en <b>gardant le PID</b>, les <b>fichiers ouverts</b> et les <b>mêmes fils</b>.</li></ol>
+<ul><li>Pour lancer un autre programme dans un nouveau processus : <b><code>fork()</code> puis <code>exec()</code> dans le fils</b>. L'instruction exec est dans les deux images, mais seul le fils l'exécute.</li>
+<li>Si <code>exec()</code> <b>réussit, il ne revient jamais</b> : l'ancien code n'existe plus.</li></ul>
+
+<h2>Terminaison : exit, kill et zombie</h2>
+<ul><li>Un processus se termine <b>lui-même</b> avec <code>exit(int valeur)</code> (par défaut, arriver à la dernière <code>}</code> du <code>main</code> vaut un exit). Convention : <code>EXIT_SUCCESS</code> = 0, <code>EXIT_FAILURE</code> = non nul. exit ferme tous les fichiers encore ouverts.</li>
+<li>Un processus peut en <b>éliminer un autre</b> (sous conditions) : <code>kill(pid, SIGTERM)</code>. Si un processus est tué par kill, le signal est aussi envoyé à <b>tous ses fils</b>.</li></ul>
+<p>Quand un <b>fils se termine</b> :</p>
+<ol><li>son <b>état de terminaison</b> est enregistré dans son PCB ;</li><li>la plupart de ses ressources sont <b>libérées</b> (le système démantèle tout son contexte, sauf son entrée dans la table des processus) ;</li><li>il passe à l'état <b>zombie</b> (<code>&lt;defunct&gt;</code>) : son <b>PCB et son PID sont gardés</b> jusqu'à ce que le père récupère son état.</li></ol>
+<div class="mcd-box"><svg viewBox="0 0 600 74" width="600"><defs><marker id="arrlz" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs><rect x="5" y="10" width="125" height="52" rx="10" style="fill:var(--ent);stroke:var(--line)"/><text x="67" y="32" text-anchor="middle" font-size="12" font-weight="700">Père : fork()</text><text x="67" y="49" text-anchor="middle" font-size="11">crée le fils</text><path d="M132 36 h14" stroke="currentColor" stroke-width="2" marker-end="url(#arrlz)"/><rect x="155" y="10" width="125" height="52" rx="10" style="fill:var(--asso);stroke:var(--line)"/><text x="217" y="32" text-anchor="middle" font-size="12" font-weight="700">Fils : exit()</text><text x="217" y="49" text-anchor="middle" font-size="11">terminaison</text><path d="M282 36 h14" stroke="currentColor" stroke-width="2" marker-end="url(#arrlz)"/><rect x="305" y="10" width="125" height="52" rx="10" style="fill:var(--ko-soft);stroke:var(--line)"/><text x="367" y="32" text-anchor="middle" font-size="12" font-weight="700">Fils ZOMBIE</text><text x="367" y="49" text-anchor="middle" font-size="11">PCB + PID gardés</text><path d="M432 36 h14" stroke="currentColor" stroke-width="2" marker-end="url(#arrlz)"/><rect x="455" y="10" width="140" height="52" rx="10" style="fill:var(--ent);stroke:var(--line)"/><text x="525" y="32" text-anchor="middle" font-size="12" font-weight="700">Père : wait()</text><text x="525" y="49" text-anchor="middle" font-size="11">le fils disparaît</text></svg></div>
+<ul><li>Le système envoie automatiquement au père le signal <b>SIGCHLD</b> (« mort du fils »).</li>
+<li>Par <code>wait</code>, le père <b>récupère la mort</b> de son fils, <b>cumule ses statistiques</b> avec les siennes et <b>détruit l'entrée</b> du fils dans la table des processus → le fils disparaît complètement.</li>
+<li>Si le <b>père meurt avant</b> d'avoir récupéré ces infos : le fils est <b>adopté par init</b>, qui s'en charge.</li></ul>
+<div class="box warn"><b>Attention</b><p>Mauvaise synchronisation (le père ne fait jamais wait) = des zombies s'accumulent = <b>saturation de la table des processus</b> = <b>blocage du système</b>.</p></div>
+
+<h2>wait() et waitpid() : attendre la fin d'un fils</h2>
+<pre><code>pid_t wait(int *status);
+pid_t waitpid(pid_t pid, int *status, int options);</code></pre>
+<p>Dans les deux cas, la valeur de retour est le <b>PID du fils qui vient de se terminer</b>.</p>
+<table><tr><th>Situation du père</th><th>Ce que fait wait()</th></tr>
+<tr><td><b>aucun fils</b></td><td>retourne <b>−1</b></td></tr>
+<tr><td>au moins <b>un fils zombie</b></td><td>retourne le PID de l'un d'eux (<b>le système choisit lequel</b>) ; le zombie disparaît des tables. Si <code>status ≠ NULL</code>, on récupère comment il s'est terminé.</td></tr>
+<tr><td>des fils, mais <b>aucun zombie</b></td><td>le père est <b>bloqué</b> jusqu'à ce qu'un fils devienne zombie, ou qu'un signal « non mortel » interrompe l'appel (retour −1)</td></tr></table>
+<p><code>wait()</code> supprime donc <b>un</b> fils zombie, <b>sans pouvoir choisir lequel</b>. Pour lire <code>status</code>, on utilise des macros :</p>
+<table><tr><th>Macro</th><th>Vraie / renvoie…</th></tr>
+<tr><td><code>WIFEXITED(status)</code></td><td>fin <b>normale</b> avec exit</td></tr>
+<tr><td><code>WIFSIGNALED(status)</code></td><td>tué par un <b>signal</b></td></tr>
+<tr><td><code>WIFSTOPPED(status)</code></td><td><b>stoppé</b> temporairement</td></tr>
+<tr><td><code>WEXITSTATUS(status)</code></td><td>la <b>valeur</b> passée à <code>exit(valeur)</code></td></tr></table>
+<h3>waitpid : attendre un fils précis</h3>
+<ul><li>Mêmes fonctions que <code>wait()</code>, mais on <b>choisit le fils</b> : 1ᵉʳ argument = PID attendu (<code>-1</code> ou <code>WAIT_ANY</code> = n'importe lequel, comme wait).</li>
+<li>2ᵉ argument : <code>status</code>, même rôle que dans wait.</li>
+<li>3ᵉ argument : options. <code>WNOHANG</code> = appel <b>non bloquant</b> : si le fils n'a pas fini, retourne <b>0</b> au lieu d'attendre.</li></ul>
+<h3>Exemple du cours (wait.c)</h3>
+<pre><code>pid_t fils_pid = fork();
+if (fils_pid == 0)
+  printf("Je suis le fils avec pid %d\\n", getpid());
+else if (fils_pid &gt; 0) {
+  printf("Je suis le pere avec pid %d.\\n", getpid());
+  printf("J'attends que mon fils se termine\\n");
+  wait(NULL);
+} else printf("Erreur dans la creation du fils\\n");
+exit(0);</code></pre>
+<pre><code>&gt; ex_wait
+Je suis le pere avec pid 2750.
+J'attends que mon fils se termine
+Je suis le fils avec pid 2767
+&gt;</code></pre>
+<p>Sans <code>wait</code> (programme affichage.c), le shell réaffichait <code>&gt;</code> <b>avant</b> le message du fils, car le père finissait le premier. Avec <code>wait(NULL)</code>, le père <b>attend la fin du fils</b> : l'invite revient seulement quand les deux ont fini.</p>
 <h2>Les threads (processus légers)</h2>
 <p>Processus classique (« lourd ») = un espace d'adressage + <b>un seul</b> fil d'exécution (un CO + une pile). Un processus multi-thread a <b>plusieurs fils d'exécution</b> dans le <b>même espace d'adressage</b>, chacun avec <b>son CO et sa pile privée</b>. Le conteneur s'appelle processus (ou acteur) ; chaque thread est une <b>entité ordonnançable</b>.</p>
 <table><tr><th>Avantage</th><th>Pourquoi</th></tr>
@@ -376,6 +537,26 @@ C.push({ id: 'mmu-tlb', seq: 'Séquence 4 · Mémoire centrale', icone: '🧭', 
 
 /* ===================== QUIZ ===================== */
 const Q = (chap, q, choix, rep, expl, code) => U.quiz.push({ chap, q, choix, rep, expl, code });
+Q('linux-proc', 'Que renvoie fork() dans le processus fils ?', ['0', 'Le PID du fils', 'Le PID du père', '−1'], 0, 'Fils : 0. Père : PID du fils. Échec : valeur négative.');
+Q('linux-proc', 'Que renvoie fork() dans le père ?', ['Le PID du fils', '0', 'Son propre PID', '1'], 0, 'C\'est grâce à cette différence (0 / PID du fils) qu\'on distingue les deux processus.');
+Q('linux-proc', 'Quand fork() renvoie une valeur négative…', ['La création a échoué (mémoire ou nombre max de processus)', 'On est dans le fils', 'Le fils est zombie', 'Le père est mort'], 0, 'Causes du cours : manque d\'espace mémoire ou nombre maximal de créations atteint.');
+Q('linux-proc', 'Après fork(), où reprennent le père et le fils ?', ['Tous les deux à l\'instruction qui suit fork()', 'Le fils au début du main', 'Le père seulement', 'Le fils à la fin du programme'], 0, 'Le fils a une copie du compteur ordinal : il repart au même endroit que le père.');
+Q('linux-proc', 'De quoi le fils n\'hérite-t-il PAS ?', ['De son PID, du PID du père, des temps d\'exécution et des verrous de fichiers', 'Des variables du père', 'Des fichiers ouverts avant le fork', 'Du code du programme'], 0, 'Il a son propre PID, son père est le créateur, ses stats repartent de 0 et les verrous restent au père.');
+Q('linux-proc', 'Que fait le processus 0 au démarrage ?', ['Il fait des initialisations puis crée init (PID 1) et le démon des pages (PID 2)', 'Il lance directement le shell', 'Il crée un getty par terminal', 'Il attend le login'], 0, 'Processus 0 = swapper. C\'est ensuite init qui crée les getty.');
+Q('linux-proc', 'Un processus dont le père se termine avant lui…', ['Est adopté par init (PID 1)', 'Est détruit immédiatement', 'Devient zombie', 'Reprend le PID de son père'], 0, 'C\'est pour ça que chaine.c sans boucles affiche « avec pere 1 ».');
+Q('linux-proc', 'Un fils a fait exit() mais son père n\'a pas encore fait wait(). Il est…', ['Zombie (<defunct>) : PCB et PID gardés', 'Orphelin', 'Prêt', 'Supprimé de la table'], 0, 'Il reste zombie tant que le père n\'a pas récupéré son état de terminaison.');
+Q('linux-proc', 'Que renvoie wait() si le père n\'a aucun fils ?', ['−1', '0', 'Son propre PID', 'Il bloque pour toujours'], 0, 'Aucun fils → −1 tout de suite.');
+Q('linux-proc', 'Le père a des fils mais aucun n\'est zombie. wait()…', ['Bloque le père jusqu\'à ce qu\'un fils devienne zombie', 'Renvoie −1', 'Renvoie 0', 'Tue les fils'], 0, 'Il attend (sauf interruption par un signal non mortel, qui renvoie −1).');
+Q('linux-proc', 'Quelle est la différence entre wait() et waitpid() ?', ['waitpid permet de choisir le fils attendu (et peut être non bloquant avec WNOHANG)', 'wait est non bloquant', 'waitpid tue le fils', 'Aucune'], 0, 'Avec wait, c\'est le système qui choisit quel zombie est récupéré.');
+Q('linux-proc', 'waitpid(pid, &status, WNOHANG) alors que le fils n\'a pas fini : résultat ?', ['Retourne 0 sans bloquer', 'Bloque le père', 'Retourne −1', 'Tue le fils'], 0, 'WNOHANG = appel non bloquant.');
+Q('linux-proc', 'Quelle macro donne la valeur passée à exit() par le fils ?', ['WEXITSTATUS(status)', 'WIFEXITED(status)', 'WIFSIGNALED(status)', 'WIFSTOPPED(status)'], 0, 'WIFEXITED dit seulement si la fin est normale ; WEXITSTATUS donne la valeur.');
+Q('linux-proc', 'Si exec() réussit…', ['Il ne revient jamais : l\'ancien code est effacé', 'Il renvoie 0', 'Il crée un nouveau PID', 'Le père est remplacé'], 0, 'exec garde le PID, les fichiers ouverts et les fils, mais remplace l\'image mémoire.');
+Q('linux-proc', 'Comment lancer un autre programme dans un nouveau processus ?', ['fork() puis exec() dans le fils', 'exec() puis fork()', 'exec() seul', 'wait() puis exec()'], 0, 'exec seul remplacerait le processus courant au lieu d\'en créer un nouveau.');
+Q('linux-proc', 'Quel signal le système envoie-t-il au père quand un fils meurt ?', ['SIGCHLD', 'SIGTERM', 'SIGKILL', 'SIGINT'], 0, 'Le père peut alors faire wait() pour récupérer la mort du fils.');
+Q('linux-proc', 'Pourquoi un mauvais usage de wait peut-il bloquer le système ?', ['Les zombies s\'accumulent et saturent la table des processus', 'Les fils prennent tout le CPU', 'Le père devient zombie', 'La mémoire virtuelle est désactivée'], 0, 'Chaque zombie garde son entrée (PCB) dans la table des processus.');
+Q('linux-proc', 'Dans pere.c (printf, fork, printf), combien de fois s\'affichent « Bonjour » et « Fin » ?', ['1 fois Bonjour, 2 fois Fin', '2 fois chacun', '1 fois chacun', '2 fois Bonjour, 1 fois Fin'], 0, 'Bonjour est avant le fork (1 processus), Fin après (2 processus).');
+Q('linux-proc', 'Pourquoi l\'invite > s\'affiche parfois avant le message du fils ?', ['Le shell n\'attend que le père, qui a fini le premier', 'Le fils est zombie', 'fork a échoué', 'Le fils est bloqué par wait'], 0, 'Le père rend la main au shell avant que le fils affiche son message. wait() corrige ça.');
+
 Q('pagination', 'Le bit de validité (présence) d\'une entrée vaut 0. Que se passe-t-il à l\'accès ?', ['Défaut de page : le SE charge la page', 'Défaut de protection', 'La MMU utilise le cadre 0', 'Rien, l\'accès continue'], 0, 'Bit à 0 = page pas en mémoire → la MMU déroute vers le SE (faute de page).');
 Q('pagination', 'Un processus écrit dans une page présente mais marquée en lecture seule. Résultat ?', ['Défaut de protection (exception)', 'Défaut de page', 'Le bit M passe à 1 et c\'est tout', 'La page est rechargée'], 0, 'La page est là, mais le droit d\'écriture manque : ce sont les bits de protection qui bloquent.');
 Q('pagination', 'Qui positionne le bit Modifié (M) ?', ['Le matériel, lors d\'une écriture dans la page', 'Le SE, au chargement', 'Le programmeur', 'La TLB, à chaque lecture'], 0, 'M est mis par le matériel quand la page est écrite ; à l\'éviction, M = 1 → réécrire sur disque.');
@@ -485,6 +666,18 @@ Q('pagination', 'Partage du code d\'un éditeur (30 Ko de code + 5 Ko de donnée
 
 /* ===================== FLASHCARDS ===================== */
 const F = (chap, recto, verso) => U.flash.push({ chap, recto, verso });
+F('linux-proc', 'Valeurs de retour de fork()', '0 dans le fils · PID du fils dans le père · négatif si échec (mémoire, nombre max de processus).');
+F('linux-proc', 'Ce que fait fork()', 'Attribue un PID au fils, crée son entrée (PCB) dans la table des processus, duplique l\'espace d\'adressage du père.');
+F('linux-proc', 'Ce dont le fils n\'hérite pas', 'Son PID, le PID du père, les temps d\'exécution (remis à 0), les verrous de fichiers du père.');
+F('linux-proc', 'Hiérarchie au démarrage', 'Amorce → processus 0 (swapper) → init (PID 1) + démon des pages (PID 2) → getty par terminal → shell après login.');
+F('linux-proc', 'Processus orphelin', 'Son père s\'est terminé avant lui : il est adopté par init (PID 1).');
+F('linux-proc', 'Processus zombie', 'Fils terminé (exit) dont le père n\'a pas encore fait wait : PCB et PID gardés, ressources libérées.');
+F('linux-proc', 'exec()', 'Efface l\'image mémoire, charge un autre programme, garde PID, fichiers ouverts et fils. Ne revient jamais s\'il réussit.');
+F('linux-proc', 'wait() : 3 cas', 'Aucun fils → −1 · un fils zombie → son PID (le système choisit) · fils mais pas de zombie → bloqué.');
+F('linux-proc', 'waitpid()', 'Comme wait mais pour un fils précis (−1 = n\'importe lequel). WNOHANG = non bloquant, retourne 0 si pas fini.');
+F('linux-proc', 'Macros de status', 'WIFEXITED : fin normale · WIFSIGNALED : tué par signal · WIFSTOPPED : stoppé · WEXITSTATUS : valeur de exit.');
+F('linux-proc', 'getpid() / getppid()', 'getpid : mon PID · getppid : PID de mon père.');
+
 F('pagination', 'Bit de présence / validité', '1 = page en RAM, entrée utilisable. 0 = page absente → défaut de page (le SE vérifie que l\'adresse est légitime puis charge la page).');
 F('pagination', 'Bits de protection', 'Type d\'accès autorisé à la page : lecture / écriture / exécution. Vérifiés à chaque accès (TLB ou table). Accès non conforme → défaut de protection.');
 F('pagination', 'Défaut de page vs défaut de protection', 'Défaut de page : page absente (V = 0), on la charge. Défaut de protection : page présente mais accès interdit (ex. écriture en lecture seule).');
@@ -651,6 +844,21 @@ X({ id: 'sem-prodcons', groupe: 'Séquence 3 — Synchronisation', titre: 'Trace
   correction: `${tbl(['Étape', 'VIDE', 'PLEIN', 'Qui est bloqué ?'], [['Départ', 2, 0, '—'], ['1. consommateur : wait(PLEIN)', 2, 0, '<b>consommateur bloqué</b> (PLEIN = 0)'], ['2. producteur : wait(VIDE), dépôt m1, signal(PLEIN)', 1, '0', 'le signal <b>réveille le consommateur</b> (il consomme l\'unité) ; il retire m1 et fait signal(VIDE) → VIDE = 2'], ['3. dépôt m2', 1, 1, 'personne'], ['4. dépôt m3', 0, 2, 'personne : tampon plein'], ['5. retrait', 1, 1, 'personne'], ['6. retrait', 2, 0, 'personne']])}
   <p class="muted">Variante si le consommateur ne retire pas à l'étape 2 : après m1 et m2, VIDE = 0 et un 3ᵉ dépôt bloque le producteur sur wait(VIDE) jusqu'au prochain retrait.</p>
   <p><b>2.</b> Si le producteur prend S puis se bloque sur VIDE (tampon plein), le consommateur ne peut plus prendre S pour libérer une case : <b>interblocage</b>. On attend toujours la ressource comptée <b>avant</b> le mutex.</p>` });
+X({ id: 'proc-unix-cours', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'Processus UNIX : les programmes du cours', source: 'USSI79 — Processus UNIX', niveau: 2, officielle: true,
+  pitch: 'pere.c, affichage.c, tfork.c, chaine.c, wait.c : prédire les affichages et les expliquer.',
+  regles: `<ol><li><b>pere.c</b> : <code>printf("Bonjour de %d\\n", getpid()); fork(); printf("Fin de , PID %d\\n", getpid());</code>. Combien de lignes s'affichent ? Pourquoi les résultats changent d'une exécution à l'autre ?</li>
+<li><b>affichage.c</b> : <code>fils_pid = fork(); if (fils_pid == 0) printf("Je suis le fils…"); else if (fils_pid &gt; 0) printf("Je suis le père…"); else printf("Erreur…");</code>. Pourquoi l'invite <code>&gt;</code> du shell apparaît-elle parfois avant le message du fils ?</li>
+<li><b>tfork.c</b> : <code>int a = 20;</code>, le fils fait <code>a += 10</code>, le père <code>a += 100</code>, puis les deux affichent a. Quelles valeurs ?</li>
+<li><b>chaine.c</b> (n = 5) : <code>for (i = 1; i &lt; n; i++) { fils_pid = fork(); if (fils_pid &gt; 0) break; printf("Processus %d avec pere %d\\n", getpid(), getppid()); }</code> suivi de boucles pour perdre du temps. Combien de processus sont créés ? Dessine-les.</li>
+<li><b>chaine.c bis</b> : on enlève les boucles finales. Pourquoi tous les processus affichent-ils « avec pere 1 » ?</li>
+<li><b>wait.c</b> : même chose qu'affichage.c, mais le père fait <code>wait(NULL)</code> après ses printf. Qu'est-ce que ça change ?</li></ol>`,
+  indices: ['Après fork, les deux processus exécutent la suite. Le fils reçoit 0, le père le PID du fils.', 'Le shell attend uniquement le processus qu\'il a lancé : le père.', 'Un processus dont le père est mort est adopté par init (PID 1).'],
+  correction: `<ol><li><b>3 lignes</b> : « Bonjour » 1 fois (un seul processus avant le fork), « Fin » 2 fois (père et fils). Les PID changent à chaque exécution, l'ordre des deux « Fin » dépend de l'ordonnanceur, et l'invite <code>&gt;</code> peut s'intercaler : <code>Bonjour de 15000 / Fin de 15000 / &gt;Fin de 15001</code>.</li>
+<li>Le père, lancé depuis la console, <b>se termine avant le fils</b> et rend la main au shell, qui réaffiche <code>&gt;</code> avant que le fils ait affiché son message : <code>Je suis le pere avec pid 4130 / &gt; Je suis le fils avec pid 4131</code>.</li>
+<li>Fils : <b>a = 30</b>, père : <b>a = 120</b>. Chacun a sa propre copie de a (image mémoire privée). L'ordre des lignes peut varier.</li>
+<li><b>4 processus créés</b> (n − 1), en <b>chaîne</b> : à chaque tour, le père fait break et seul le fils continue. <code>Processus 23707 avec pere 23706 / 23708 avec pere 23707 / 23709 avec pere 23708 / 23710 avec pere 23709</code>. Arbre : shell → 23706 → 23707 → 23708 → 23709 → 23710.</li>
+<li>Sans les boucles, chaque père <b>se termine tout de suite</b>, avant que son fils affiche. Le fils devient <b>orphelin</b> et est <b>adopté par init (PID 1)</b> : quand il appelle getppid(), son père est déjà 1.</li>
+<li>Le père <b>attend la fin du fils</b> : <code>Je suis le pere avec pid 2750. / J'attends que mon fils se termine / Je suis le fils avec pid 2767 / &gt;</code>. L'invite revient seulement à la fin, et le fils ne reste pas zombie.</li></ol>` });
 X({ id: 'fork-exos', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'fork() : compter les processus et les affichages', source: 'Exercice d\'application', niveau: 2,
   pitch: 'Prédire ce qu\'affichent des programmes avec fork().',
   regles: `<ol><li><code>printf("Bonjour"); fork(); printf("Fin");</code> : combien de « Fin » ?</li><li><code>fork(); fork(); fork(); printf("x");</code> : combien de « x » ?</li><li><code>if (fork() == 0) printf("A"); else printf("B");</code> : qu'affiche le programme ?</li><li>Programme tfork du cours (a = 20, fils a += 10, père a += 100) : valeurs finales affichées ?</li><li>Un fils se termine avant que le père fasse wait(). Dans quel état est-il ? Et si le père meurt sans faire wait() ?</li></ol>`,

@@ -88,10 +88,10 @@ se: {
     piege: 'Temps de séjour = fin − arrivée. Temps d\'attente = séjour − temps de calcul. Et lis bien si « petit chiffre = plus prioritaire » ou l\'inverse.'
   },
   'linux-proc': {
-    idee: '<code>fork()</code> <b>photocopie</b> le processus : après, il y a le père et le fils qui continuent tous les deux. <code>exec()</code> remplace le programme par un autre.',
-    image: 'fork = tu te clones : le clone a les mêmes souvenirs, mais ensuite chacun vit sa vie.',
-    exemple: 'Après <code>fork()</code>, le fils reçoit 0 et le père reçoit le numéro du fils. a = 20 ; le fils fait +10 (30), le père +100 (120) : chacun a sa copie.',
-    piege: 'Un fils terminé que le père n\'a pas « attendu » (wait) devient un <b>zombie</b>.'
+    idee: 'Sous Linux, les processus forment un <b>arbre</b> : chacun a un père (sauf le premier). <code>fork()</code> <b>photocopie</b> le processus : après, le père et le fils continuent tous les deux. <code>exec()</code> remplace le programme par un autre. <code>wait()</code> permet au père d\'attendre la fin de son fils.',
+    image: 'fork = tu te clones : le clone a les mêmes souvenirs, puis chacun vit sa vie. Le fils qui a fini mais que le père n\'a pas « attendu » est un <b>zombie</b>. Le fils dont le père est mort est <b>orphelin</b> et adopté par init (PID 1).',
+    exemple: 'Après <code>fork()</code>, le fils reçoit <b>0</b> et le père reçoit le <b>PID du fils</b>. a = 20 ; le fils fait +10 (30), le père +100 (120) : chacun a sa copie. Un printf avant le fork s\'affiche 1 fois, un printf après s\'affiche 2 fois.',
+    piege: 'L\'ordre des affichages père/fils n\'est <b>pas garanti</b> (c\'est l\'ordonnanceur qui décide). Seul <code>wait()</code> force le père à attendre le fils.'
   },
   synchro: {
     idee: 'Quand deux processus touchent la même donnée en même temps, ça peut casser le résultat. Le <b>sémaphore</b> est un compteur qui fait attendre les processus quand ce n\'est pas leur tour.',
@@ -135,6 +135,7 @@ se: {
   add('sibdd', 'mld', ['Spotify : Utilisateur ↔ Playlist en n,n → table <code>Abonnement(#idUser, #idPlaylist)</code>.', 'Un livre a un seul éditeur → <code>Livre(isbn, titre, #idEditeur)</code>, pas de table en plus.', 'Ta liste de courses : Courses ↔ Produit en n,n avec une quantité → <code>Ligne(#idCourses, #idProduit, quantite)</code>.']);
   add('sibdd', 'sql', ['« Les restos d\'Angers notés plus de 4 » : <code>SELECT nom FROM resto WHERE ville = \'Angers\' AND note > 4;</code>', '« Combien de films par réalisateur » : <code>SELECT realisateur, COUNT(*) FROM film GROUP BY realisateur;</code>', '« Les clients qui n\'ont jamais commandé » : LEFT JOIN + IS NULL.']);
   add('se', 'ordonnancement', ['FIFO = la file à la boulangerie.', 'Tourniquet = le temps de parole dans une réunion : 2 minutes chacun, puis on passe au suivant.', 'Priorité = les urgences à l\'hôpital ; la famine = le patient avec un petit bobo qui attend toute la nuit.', 'SJF = laisser passer devant toi la personne qui n\'a qu\'un article à la caisse.']);
+  add('se', 'linux-proc', ['pere.c : « Bonjour » 1 fois, « Fin » 2 fois. Les PID changent à chaque exécution, et l\'invite > peut s\'afficher avant le message du fils.', 'Zombie = un salarié parti dont le dossier reste ouvert tant que les RH (le père, avec wait) n\'ont pas signé.', 'Orphelin = l\'enfant recueilli par l\'orphelinat : init (PID 1). C\'est pour ça que chaine.c sans boucles affiche « avec pere 1 ».', 'fork + exec = cloner quelqu\'un puis lui faire changer complètement de métier, en gardant son numéro (PID).']);
   add('se', 'processus', ['Prêt = tu attends le bus à l\'arrêt. Élu = tu es dans le bus. Bloqué = le bus t\'a déposé et tu attends une correspondance qui n\'est pas encore là.', 'Préemption = le prof te reprend la parole pour la donner à quelqu\'un d\'autre.']);
   add('se', 'synchro', ['Deux personnes qui retirent 50 € en même temps sur un compte à 60 € : sans protection, les deux retraits passent (section critique).', 'Le parking avec un panneau « 12 places libres » : c\'est un sémaphore initialisé à 12. Chaque voiture qui entre fait wait, chaque voiture qui sort fait signal.']);
   add('se', 'pagination', ['Une bibliothèque : peu importe où est rangé le livre, le catalogue (table des pages) te dit dans quel rayon (cadre).', 'FIFO = vider ton frigo en jetant le produit acheté en premier, même si tu viens d\'en manger hier.', 'Défaut de page = le livre n\'est pas en rayon, il faut le faire venir de la réserve (le disque).']);
