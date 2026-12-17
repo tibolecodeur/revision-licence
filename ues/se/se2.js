@@ -532,7 +532,7 @@ F('pagination', 'FIFO et Belady', 'FIFO remplace la plus ancienne. Belady : plus
 
 /* ===================== EXERCICES ===================== */
 const X = c => U.cas.push({ officielle: false, ...c });
-X({ groupe: 'Séquence 4', id: 'bits-table', titre: 'Bits de validité et de protection', source: 'Séq. 4 — table des pages', niveau: 1,
+X({ groupe: 'Séquence 4 — Mémoire', id: 'bits-table', titre: 'Bits de validité et de protection', source: 'Séq. 4 — table des pages', niveau: 1,
   pitch: 'Lire une table des pages avec ses bits V, protection, M et dire ce qui se passe à chaque accès.',
   regles: '<p>Pages de 1 Ko. Table des pages du processus :</p><table><tr><th>Page</th><th>V</th><th>Protection</th><th>M</th><th>R</th><th>Cadre</th></tr><tr><td>0</td><td>1</td><td>L + X</td><td>0</td><td>1</td><td>4</td></tr><tr><td>1</td><td>1</td><td>L + E</td><td>1</td><td>1</td><td>7</td></tr><tr><td>2</td><td>0</td><td>L + E</td><td>0</td><td>0</td><td>–</td></tr><tr><td>3</td><td>1</td><td>L</td><td>0</td><td>0</td><td>1</td></tr></table><p>Pour chaque accès, dis ce qui se passe (adresse physique, défaut de page ou défaut de protection) :</p><ol><li>Lecture à l\'adresse 100.</li><li>Écriture à l\'adresse 1 030.</li><li>Lecture à l\'adresse 2 100.</li><li>Écriture à l\'adresse 3 200.</li><li>On doit libérer un cadre : vaut-il mieux évincer la page 1 ou la page 3 ? Pourquoi ?</li></ol>',
   indices: ['Page = adresse ÷ 1024, déplacement = reste. Regarde d\'abord V, puis la protection.', 'À l\'éviction, M = 1 oblige à réécrire la page sur le disque (plus coûteux). R = 0 veut dire « pas utilisée récemment ».'],
