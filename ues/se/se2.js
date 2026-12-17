@@ -833,6 +833,10 @@ X({ id: 'sem-ordre', groupe: 'Séquence 3 — Synchronisation', titre: 'Imposer 
   correction: `<p><b>1.</b> 6 entrelacements : S1S2S3S4, S1S3S2S4, S1S3S4S2, S3S1S2S4, S3S1S4S2, S3S4S1S2.</p>
   <p><b>2.</b> a = 0, b = 0 :</p><pre><code>P1 : S1; signal(a); wait(b); S2;
 P2 : wait(a); S3; S4; signal(b);</code></pre>
+  <div class="box"><b>Pourquoi les deux sémaphores sont à 0 ?</b><p>Ils ne protègent pas une ressource (ça, ce serait un mutex à 1) : ils servent à <b>imposer un ordre</b>. Règle du cours : un sémaphore de <b>synchronisation</b> (« attends que l'autre ait fini ») s'initialise <b>à 0</b>. Au départ, aucun feu vert n'a encore été donné : <code>a</code> = « S1 est fini » (faux au début), <code>b</code> = « S4 est fini » (faux au début).</p></div>
+  <p><b>Déroulement</b> (quel que soit celui qui démarre) :</p>
+  <ol><li>Si P2 passe en premier, <code>wait(a)</code> le bloque (a = 0) : impossible de faire S3 avant S1.</li><li>P1 fait <b>S1</b> puis <code>signal(a)</code> → a = 1, P2 est réveillé.</li><li>P1 fait <code>wait(b)</code> et se bloque (b = 0) : impossible de faire S2 tout de suite.</li><li>P2 fait <b>S3</b>, <b>S4</b>, puis <code>signal(b)</code> → P1 est réveillé.</li><li>P1 fait <b>S2</b>. Ordre obtenu : <b>S1 → S3 → S4 → S2</b>.</li></ol>
+  <div class="box warn"><b>Pourquoi ça ne bloque pas, alors que la question 4 (deux sémaphores à 0) bloque ?</b><p>Ici, P1 <b>commence sans attendre</b> (S1 puis signal) : il débloque P2, qui le débloque ensuite. Dans HI/HO, les <b>deux</b> processus commencent par un <code>wait</code> : chacun attend le feu vert de l'autre → interblocage. 📚 Un relais : le premier coureur part sans attendre et passe le témoin. Si les deux attendent le témoin au départ, personne ne court.</p></div>
   <p><b>3.</b> sA = 1, sB = 0, sC = 0 :</p><pre><code>PA : loop { wait(sA); print("A"); signal(sB); }
 PB : loop { wait(sB); print("B"); signal(sC); }
 PC : loop { wait(sC); print("C"); signal(sA); }</code></pre>
