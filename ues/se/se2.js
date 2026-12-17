@@ -848,6 +848,37 @@ X({ id: 'sem-prodcons', groupe: 'Séquence 3 — Synchronisation', titre: 'Trace
   correction: `${tbl(['Étape', 'VIDE', 'PLEIN', 'Qui est bloqué ?'], [['Départ', 2, 0, '—'], ['1. consommateur : wait(PLEIN)', 2, 0, '<b>consommateur bloqué</b> (PLEIN = 0)'], ['2. producteur : wait(VIDE), dépôt m1, signal(PLEIN)', 1, '0', 'le signal <b>réveille le consommateur</b> (il consomme l\'unité) ; il retire m1 et fait signal(VIDE) → VIDE = 2'], ['3. dépôt m2', 1, 1, 'personne'], ['4. dépôt m3', 0, 2, 'personne : tampon plein'], ['5. retrait', 1, 1, 'personne'], ['6. retrait', 2, 0, 'personne']])}
   <p class="muted">Variante si le consommateur ne retire pas à l'étape 2 : après m1 et m2, VIDE = 0 et un 3ᵉ dépôt bloque le producteur sur wait(VIDE) jusqu'au prochain retrait.</p>
   <p><b>2.</b> Si le producteur prend S puis se bloque sur VIDE (tampon plein), le consommateur ne peut plus prendre S pour libérer une case : <b>interblocage</b>. On attend toujours la ressource comptée <b>avant</b> le mutex.</p>` });
+X({ id: 'sem-ordre-2', groupe: 'Séquence 3 — Synchronisation', titre: 'Sémaphores : nouveaux exercices d\'ordre', source: 'Entraînement (style du cours)', niveau: 2,
+  pitch: 'Imposer un ordre, attendre deux processus, alterner, trouver l\'erreur, dérouler pas à pas.',
+  regles: `<p>Rappel : <code>wait(S)</code> bloque si S = 0, sinon S − 1. <code>signal(S)</code> fait S + 1 et réveille un processus en attente. Sémaphore de synchronisation → initialisé à 0.</p>
+<ol><li>Trois processus : P1 exécute <b>X</b>, P2 exécute <b>Y</b>, P3 exécute <b>Z</b>. Imposer l'ordre <b>X → Y → Z</b>. Combien de sémaphores, quelles valeurs initiales, où placer les wait/signal ?</li>
+<li>P1 exécute <b>X</b>, P2 exécute <b>Y</b>. P3 exécute <b>Z</b>, mais seulement quand <b>X et Y sont tous les deux finis</b> (dans n'importe quel ordre). Proposer une solution avec <b>un seul</b> sémaphore.</li>
+<li>P1 exécute <b>A puis B</b>, P2 exécute <b>C puis D</b>. Imposer l'ordre <b>A → C → B → D</b>.</li>
+<li>Deux processus affichent « A » et « B » en boucle. Faire afficher <b>ABABAB…</b> (A en premier).</li>
+<li>Un camarade a écrit pour la question 4 : <code>sA = 1, sB = 1</code>, <code>PA : loop { wait(sA); print("A"); signal(sB); }</code>, <code>PB : loop { wait(sB); print("B"); signal(sA); }</code>. Qu'est-ce qui ne va pas ? Donner un affichage possible qui est faux.</li>
+<li>Pour protéger une section critique, un autre camarade écrit <code>mutex = 0</code> puis, dans chaque processus : <code>wait(mutex); section critique; signal(mutex);</code>. Que se passe-t-il ?</li>
+<li>Avec ta solution de la question 1, déroule pas à pas (tableau : étape, processus, action, valeurs des sémaphores, bloqué/réveillé) le cas où <b>P3 démarre en premier, puis P2, puis P1</b>.</li></ol>`,
+  indices: ['Q1 : un sémaphore par « passage de relais » (X fini → Y, Y fini → Z).', 'Q2 : P3 peut faire deux fois wait sur le même sémaphore. Chacun de P1 et P2 fait un signal.', 'Q3 : regarde les 2 contraintes en plus de l\'ordre naturel : C après A, et B après C. D vient de toute façon après C dans P2… mais il faut aussi D après B.', 'Q5 : avec deux sémaphores à 1, qui peut passer dès le début ?', 'Q6 : un sémaphore d\'exclusion mutuelle vaut le nombre de places libres au départ.'],
+  correction: `<p><b>1.</b> 2 sémaphores, <b>s1 = 0, s2 = 0</b> (synchronisation) :</p><pre><code>P1 : X; signal(s1);
+P2 : wait(s1); Y; signal(s2);
+P3 : wait(s2); Z;</code></pre><p>s1 = « X est fini », s2 = « Y est fini ». 📚 Un relais à 3 coureurs : chacun attend le témoin du précédent.</p>
+<p><b>2.</b> Un sémaphore <b>s = 0</b> :</p><pre><code>P1 : X; signal(s);
+P2 : Y; signal(s);
+P3 : wait(s); wait(s); Z;</code></pre><p>P3 doit récupérer <b>2 jetons</b> : un donné par P1, un donné par P2. Peu importe qui finit en premier. 📚 Un prof qui attend 2 copies avant de corriger.</p>
+<p><b>3.</b> Il faut : C après A, B après C, D après B. Avec <b>s1 = 0, s2 = 0, s3 = 0</b> :</p><pre><code>P1 : A; signal(s1); wait(s2); B; signal(s3);
+P2 : wait(s1); C; signal(s2); wait(s3); D;</code></pre><p>(Variante juste aussi : réutiliser s1 à la place de s3, car il est revenu à 0.)</p>
+<p><b>4.</b> <b>sA = 1, sB = 0</b> (A a le droit de commencer) :</p><pre><code>PA : loop { wait(sA); print("A"); signal(sB); }
+PB : loop { wait(sB); print("B"); signal(sA); }</code></pre><p>Chacun passe la main à l'autre : comme un ping-pong.</p>
+<p><b>5.</b> Avec sA = 1 et sB = 1, <b>les deux peuvent passer dès le début</b> : l'ordre n'est plus imposé. Affichages faux possibles : <b>BA…</b> (B en premier), ou <b>ABB…</b> : PA affiche A et fait signal(sB) → sB = 2, donc PB peut afficher B deux fois de suite. Il faut sB = 0.</p>
+<p><b>6.</b> Le premier <code>wait(mutex)</code> trouve 0 → il bloque, et tous les autres aussi. <b>Personne n'entre jamais</b> en section critique (blocage). Un mutex s'initialise à <b>1</b> (une place libre). 📚 Des toilettes dont la clé n'a jamais été posée sur le comptoir.</p>
+<p><b>7.</b> Déroulement (s1 = 0, s2 = 0) :</p><table><tr><th>Étape</th><th>Qui</th><th>Action</th><th>s1</th><th>s2</th><th>Résultat</th></tr>
+<tr><td>1</td><td>P3</td><td>wait(s2)</td><td>0</td><td>0</td><td>s2 = 0 → <b>P3 bloqué</b></td></tr>
+<tr><td>2</td><td>P2</td><td>wait(s1)</td><td>0</td><td>0</td><td>s1 = 0 → <b>P2 bloqué</b></td></tr>
+<tr><td>3</td><td>P1</td><td>X</td><td>0</td><td>0</td><td>X exécuté</td></tr>
+<tr><td>4</td><td>P1</td><td>signal(s1)</td><td>1 → 0</td><td>0</td><td><b>P2 réveillé</b>, il consomme le jeton</td></tr>
+<tr><td>5</td><td>P2</td><td>Y</td><td>0</td><td>0</td><td>Y exécuté</td></tr>
+<tr><td>6</td><td>P2</td><td>signal(s2)</td><td>0</td><td>1 → 0</td><td><b>P3 réveillé</b></td></tr>
+<tr><td>7</td><td>P3</td><td>Z</td><td>0</td><td>0</td><td>Z exécuté → ordre <b>X → Y → Z</b> ✔️</td></tr></table>` });
 X({ id: 'proc-unix-cours', groupe: 'Séquence 2 — ED1 Ordonnancement', titre: 'Processus UNIX : les programmes du cours', source: 'USSI79 — Processus UNIX', niveau: 2, officielle: true,
   pitch: 'pere.c, affichage.c, tfork.c, chaine.c, wait.c : prédire les affichages et les expliquer.',
   regles: `<ol><li><b>pere.c</b> : <code>printf("Bonjour de %d\\n", getpid()); fork(); printf("Fin de , PID %d\\n", getpid());</code>. Combien de lignes s'affichent ? Pourquoi les résultats changent d'une exécution à l'autre ?</li>
